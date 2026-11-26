@@ -1,7 +1,7 @@
 # 06 "七星"折跃发射器 美术需求
 
 > "七星"折跃发射器 `astd_seven_stars`（大型能量，点防御）
-> 实装规格：`docs/design/weapons/impl/07-seven-stars.md`；线路：ARC 蓝线**超规格**（特定赏金/主线限定）
+> 实装规格：`docs/design/weapons/blue/30-superlative.md`；线路：ARC 蓝线**超规格**
 
 ## 1. 定位与体感目标
 

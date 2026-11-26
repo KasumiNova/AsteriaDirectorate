@@ -1,7 +1,7 @@
 # 10 湮灭涡旋 美术需求
 
 > 湮灭涡旋 `astd_annihilation_vortex`（大型能量光束，协同槽）
-> 实装规格：`docs/design/weapons/impl/04-annihilation-vortex.md`；线路：LENS 紫线**准超规格**（T3~T4 支线赏金，P6 前 no_drop）
+> 实装规格：`docs/design/weapons/purple/30-superlative.md`；线路：LENS 紫线**准超规格**
 
 ## 1. 定位与体感目标
 

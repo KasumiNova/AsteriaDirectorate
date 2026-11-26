@@ -79,10 +79,6 @@ object Desc_astd_cuifeng_launcher : LocalizedDescription("astd_cuifeng_launcher"
 object Desc_astd_ice_shard_mirv : LocalizedDescription("astd_ice_shard_mirv", "WEAPON")
 object Desc_astd_ice_shard_mirv_pod : LocalizedDescription("astd_ice_shard_mirv_pod", "WEAPON", notesId = "astd_ice_shard_mirv")
 
-object Desc_astd_reserved_station : LocalizedDescription("astd_reserved_station", "CUSTOM")
-object Desc_astd_station_research_remnant : LocalizedDescription("astd_station_research_remnant", "CUSTOM")
-object Desc_astd_station_mining_remnant : LocalizedDescription("astd_station_mining_remnant", "CUSTOM")
-
 object Desc_astd_ai_core_g : LocalizedDescription("astd_ai_core_g", "RESOURCE")
 object Desc_astd_ai_core_b : LocalizedDescription("astd_ai_core_b", "RESOURCE")
 object Desc_astd_ai_core_a : LocalizedDescription("astd_ai_core_a", "RESOURCE")

@@ -97,8 +97,6 @@
 
 三个正式装配同时登记到 [主菜单舰船列表](../../../../contents/data/config/title_screen_variants.csv) 和 [势力配置](../../../../contents/data/world/factions/asteria_directorate.faction) 的 `combatLarge`，权重各为 10；赏金静态巡洋舰池和军官技能表同步登记。
 
-[赏金预设](../../../../contents/data/config/modFiles/magicBounty_data.json) 中，第三、第四、第五个前置赏金各用一艘 Standard、Strike、Ranged 替换一艘熔壁，预设总部署点分别为 243、329、421。默认关闭舰队上限补齐时，也能生成这三个装配。已完成调谐的存量赏金舰队沿用其当前编队。
-
 装配资源必须清除 `rat_controller`、`sc_skill_controller`、`sms_mastery_handler` 和 `shipmastery_*` 存档标签，使用正式 `variantId`；载人模式、模式切换设置和 `ship_recoverable` 保留。
 
 ## 验证

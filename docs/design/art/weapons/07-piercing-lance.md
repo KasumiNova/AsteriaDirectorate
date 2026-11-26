@@ -1,7 +1,7 @@
 # 07 贯星之矛 美术需求
 
 > 贯星之矛 `astd_piercing_lance`（大型混合槽 HYBRID，能量结算）
-> 实装规格：`docs/design/weapons/impl/09-piercing-lance.md`；线路：ARC 蓝线**稀有掉落**（赏金）
+> 实装规格：`docs/design/weapons/blue/30-superlative.md`；线路：ARC 蓝线**稀有掉落**
 
 ## 1. 定位与体感目标
 

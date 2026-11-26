@@ -1,6 +1,5 @@
 package cn.kasuminova.astd.campaign.integration.sic
 
-import cn.kasuminova.astd.campaign.world.StoryWorldIds
 import cn.kasuminova.astd.internal.i18n.I18n
 import com.fs.starfarer.api.campaign.CampaignFleetAPI
 import com.fs.starfarer.api.campaign.StarSystemAPI
@@ -42,10 +41,7 @@ class WanxingAptitude : SCBaseAptitudePlugin() {
         return 0f
     }
 
-    override fun getMarketSpawnweight(market: MarketAPI): Float {
-        if (market.id in STORY_MARKET_IDS) return spec.spawnWeight * STORY_MARKET_WEIGHT_MULT
-        return spec.spawnWeight
-    }
+    override fun getMarketSpawnweight(market: MarketAPI): Float = spec.spawnWeight
 
     override fun getCryopodSpawnWeight(system: StarSystemAPI): Float =
         spec.spawnWeight * CRYOPOD_WEIGHT_MULT
@@ -61,17 +57,6 @@ class WanxingAptitude : SCBaseAptitudePlugin() {
 
         const val NPC_FLEET_WEIGHT_WITH_ASTD_SHIPS = 3f
 
-        const val STORY_MARKET_WEIGHT_MULT = 20f
-
         const val CRYOPOD_WEIGHT_MULT = 0.25f
-
-        val STORY_MARKET_IDS: Set<String> = setOf(
-            StoryWorldIds.MARKET_LANTAI,
-            StoryWorldIds.MARKET_HONGLU,
-            StoryWorldIds.MARKET_CUICHI,
-            StoryWorldIds.MARKET_MAIN_STATION,
-            StoryWorldIds.MARKET_DUANYUAN,
-            StoryWorldIds.MARKET_SHIGUANG,
-        )
     }
 }

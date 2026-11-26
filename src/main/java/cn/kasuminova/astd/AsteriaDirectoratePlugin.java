@@ -1,9 +1,9 @@
 package cn.kasuminova.astd;
 
 import cn.kasuminova.astd.campaign.AsteriaTestCampaignBootstrap;
+import cn.kasuminova.astd.campaign.bounty.BountyBootstrap;
 import cn.kasuminova.astd.campaign.bounty.StandardCores;
 import cn.kasuminova.astd.campaign.integration.sic.SicIntegration;
-import cn.kasuminova.astd.campaign.world.StoryWorldBootstrap;
 import cn.kasuminova.astd.combat.description.DifficultyDescriptions;
 import cn.kasuminova.astd.combat.effect.arc.positronshockwave.PositronShockwaveAutofireAiPicker;
 import cn.kasuminova.astd.combat.effect.joint.stardust.StardustLauncherAutofireAiPicker;
@@ -79,7 +79,6 @@ public final class AsteriaDirectoratePlugin extends BaseModPlugin {
 
     @Override
     public void onNewGameAfterEconomyLoad() {
-        StoryWorldBootstrap.INSTANCE.onNewGameAfterEconomyLoad();
         AsteriaTestCampaignBootstrap.runIfEnabled();
     }
 
@@ -93,7 +92,7 @@ public final class AsteriaDirectoratePlugin extends BaseModPlugin {
     public void onGameLoad(boolean newGame) {
         DifficultyDescriptions.INSTANCE.refresh();
         ShipGlowRenderer.INSTANCE.ensureRestoreScriptRegistered();
-        StoryWorldBootstrap.INSTANCE.onGameLoad(newGame);
+        BountyBootstrap.INSTANCE.onGameLoad();
         // 0.98 的 ModPlugin 不继承 CampaignPlugin，必须使用固定 id 注册。
         Global.getSector().registerPlugin(new ASTDCampaignPlugin());
         ASTDDualModeMirror.INSTANCE.clear();

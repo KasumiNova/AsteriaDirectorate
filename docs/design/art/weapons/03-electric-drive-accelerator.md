@@ -1,7 +1,7 @@
 # 03 电驱加速炮 美术需求
 
 > 电驱加速炮 `astd_electric_drive_accelerator`（中型实弹，动能伤害）
-> 实装规格：`docs/design/weapons/impl/03-electric-drive-accelerator.md`；线路：ARC 蓝线量产（tier1 蓝图）
+> 实装规格：`docs/design/weapons/blue/20-production.md`；线路：ARC 蓝线量产（蓝图）
 
 ## 1. 定位与体感目标
 

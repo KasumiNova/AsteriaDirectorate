@@ -1,6 +1,5 @@
 package cn.kasuminova.astd.campaign
 
-import cn.kasuminova.astd.campaign.world.StoryWorldGenerator
 import com.fs.starfarer.api.EveryFrameScript
 import com.fs.starfarer.api.Global
 import com.fs.starfarer.api.campaign.SectorAPI
@@ -172,7 +171,7 @@ object AsteriaTestCampaignBootstrap {
         if (!market.hasIndustry(Industries.POPULATION)) {
             market.addIndustry(Industries.POPULATION)
         }
-        if (!StoryWorldGenerator.hasIndustryOrUpgrade(market, Industries.SPACEPORT)) {
+        if (!hasIndustryOrUpgrade(market, Industries.SPACEPORT)) {
             market.addIndustry(Industries.SPACEPORT)
         }
         market.setHasSpaceport(true)
@@ -728,6 +727,25 @@ object AsteriaTestCampaignBootstrap {
         override fun isDone(): Boolean = done
 
         override fun runWhilePaused(): Boolean = true
+    }
+
+    internal fun hasIndustryOrUpgrade(market: MarketAPI, industryId: String): Boolean =
+        reachesIndustryOrUpgrade(market.industries.mapNotNull { it.spec?.id }.toSet(), industryId) {
+            Global.getSettings().getIndustrySpec(it)?.upgrade
+        }
+
+    internal fun reachesIndustryOrUpgrade(
+        present: Set<String>,
+        industryId: String,
+        upgradeOf: (String) -> String?,
+    ): Boolean {
+        val visited = hashSetOf<String>()
+        var current: String? = industryId
+        while (current != null && visited.add(current)) {
+            if (current in present) return true
+            current = upgradeOf(current)
+        }
+        return false
     }
 
     private fun sectorPlayerFaction() = Global.getSector().playerFaction

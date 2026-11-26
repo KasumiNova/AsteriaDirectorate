@@ -1,7 +1,7 @@
 # 02 重型离子脉冲 美术需求
 
 > 重型离子脉冲 `astd_heavy_ion_pulse`（大型能量）
-> 实装规格：`docs/design/weapons/impl/02-heavy-ion-pulse.md`；线路：ARC 蓝线量产（tier2 蓝图）
+> 实装规格：`docs/design/weapons/blue/20-production.md`；线路：ARC 蓝线量产（蓝图）
 
 ## 1. 定位与体感目标
 

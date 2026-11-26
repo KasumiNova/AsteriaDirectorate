@@ -1,4 +1,4 @@
-package cn.kasuminova.astd.campaign.world
+package cn.kasuminova.astd.campaign
 
 import kotlin.test.Test
 import kotlin.test.assertFalse
@@ -9,7 +9,7 @@ class IndustryPresenceTest {
     private val chain = mapOf("spaceport" to "megaport", "megaport" to null, "population" to null)
 
     private fun reaches(present: Set<String>, id: String): Boolean =
-        StoryWorldGenerator.reachesIndustryOrUpgrade(present, id) { chain[it] }
+        AsteriaTestCampaignBootstrap.reachesIndustryOrUpgrade(present, id) { chain[it] }
 
     @Test
     fun `产业本身存在时判定存在`() {
@@ -34,5 +34,11 @@ class IndustryPresenceTest {
     @Test
     fun `无升级关系的产业只看自身`() {
         assertFalse(reaches(setOf("megaport"), "population"))
+    }
+
+    @Test
+    fun `升级链存在环路时不陷入死循环`() {
+        val cyclic = mapOf("a" to "b", "b" to "a")
+        assertFalse(AsteriaTestCampaignBootstrap.reachesIndustryOrUpgrade(setOf("c"), "a") { cyclic[it] })
     }
 }

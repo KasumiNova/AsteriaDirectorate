@@ -1,7 +1,7 @@
 # 01 电荷针刺族 美术需求
 
 > 电荷针刺 `astd_charge_needle`（小型能量）/ 重型电荷针刺 `astd_heavy_charge_needle`（中型能量）
-> 实装规格：`docs/design/weapons/impl/01-charge-needle.md`；线路：ARC 蓝线量产（tier1 蓝图）
+> 实装规格：`docs/design/weapons/blue/20-production.md`；线路：ARC 蓝线量产（蓝图）
 
 ## 1. 定位与体感目标
 

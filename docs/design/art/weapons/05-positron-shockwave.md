@@ -1,7 +1,7 @@
 # 05 正电子冲击波 美术需求
 
 > 正电子冲击波 `astd_positron_shockwave`（小型能量，点防御 PD）
-> 实装规格：`docs/design/weapons/impl/06-positron-shockwave.md`；线路：ARC 蓝线量产（tier1 蓝图）
+> 实装规格：`docs/design/weapons/blue/20-production.md`；线路：ARC 蓝线量产（蓝图）
 
 ## 1. 定位与体感目标
 

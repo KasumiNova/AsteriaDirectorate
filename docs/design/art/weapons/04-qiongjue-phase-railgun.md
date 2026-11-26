@@ -1,7 +1,7 @@
 # 04 "穷距"相位轨道炮 美术需求
 
 > "穷距"相位轨道炮 `astd_qiongjue_phase_railgun`（大型实弹，射程 1200）
-> 实装规格：`docs/design/weapons/impl/05-qiongjue-phase-railgun.md`；线路：ARC 蓝线量产（tier2 蓝图）
+> 实装规格：`docs/design/weapons/blue/20-production.md`；线路：ARC 蓝线量产（蓝图）
 
 ## 1. 定位与体感目标
 

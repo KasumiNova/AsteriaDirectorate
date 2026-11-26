@@ -1,7 +1,7 @@
 # 11 辉星 MRM 发射器/发射舱 美术需求
 
 > 辉星 MRM 发射器 `astd_stellar_mrm_launcher`（小型导弹）/ 发射舱 `astd_stellar_mrm_pod`（中型导弹）
-> 实装规格：`docs/design/weapons/impl/08-stellar-mrm.md`；线路：LENS 紫线**稀有规格**（赏金掉落，P6 前 no_drop）
+> 实装规格：`docs/design/weapons/purple/30-superlative.md`；线路：LENS 紫线**稀有规格**
 
 ## 1. 定位与体感目标
 

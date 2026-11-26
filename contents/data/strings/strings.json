@@ -477,44 +477,6 @@
 		"ui.starfall_echo.status.title": "结构谐振",
 		"ui.starfall_echo.status.desc": "目标装甲/结构易伤 +%percent%% (%stacks% 层)",
 		"ui.starfall_echo.status.victim_title": "结构谐振",
-		"ui.starfall_echo.status.victim_desc": "本舰装甲/结构易伤 +%percent%% (%stacks% 层)",
-
-		"world.system.main.name": "Asteria Seven",
-		"world.system.starfall.name": "Asteria Arc",
-		"world.system.aster.name": "Asteria Lens",
-
-		"world.main.planet.lantai": "兰台",
-		"world.main.planet.honglu": "洪炉",
-		"world.main.planet.cuichi": "淬池",
-		"world.main.station.branch": "第七分局空间站",
-		"world.main.station.reserve_a": "未启用的轨道站",
-		"world.main.station.reserve_b": "未启用的轨道船坞",
-
-		"world.starfall.planet.duanyuan": "锻原",
-		"world.starfall.station.main": "星坠设计局主空间站",
-		"world.starfall.station.dockyard": "星坠动力船坞",
-		"world.starfall.station.reserve": "未启用的轨道站",
-
-		"world.aster.station.main": "紫菀设计局主空间站",
-		"world.aster.station.dockyard": "紫菀引力船坞",
-		"world.aster.station.singularity": "奇点跃迁器",
-		"world.aster.station.defense": "力场防御系统基座",
-		"world.aster.station.shiguang": "拾光",
-
-		"world.shared.stellar_mirror": "恒星镜",
-		"world.shared.indevo_watchtower": "观锚站",
-
-		"world.condition.effects.accessibility": "流通性 <param:#F1C40F:v>",
-		"world.condition.effects.income": "星球收入 <param:#F1C40F:v>",
-		"world.condition.effects.stability": "稳定性 <param:#F1C40F:v>",
-		"world.condition.effects.fleet_size": "舰队规模 <param:#F1C40F:v>",
-		"world.condition.effects.heavy_industry": "重工业产量 <param:#F1C40F:v>",
-		"world.condition.effects.ground_defenses": "地面防御 <param:#F1C40F:v>",
-		"world.condition.effects.max_industries": "最大工业设施数量 <param:#F1C40F:v>",
-		"world.condition.effects.upkeep": "所有建筑维护费 <param:#F1C40F:v>",
-		"world.condition.effects.hazard": "危险度 <param:#F1C40F:v>",
-		"world.condition.effects.event_horizon_shield": "约 <param:#F1C40F:range> su 范围内的全部舰队免疫事件视界效果",
-		"world.condition.effects.immigration": "人口增长 <param:#F1C40F:v>"
-
+		"ui.starfall_echo.status.victim_desc": "本舰装甲/结构易伤 +%percent%% (%stacks% 层)"
 	}
 }

@@ -1,7 +1,7 @@
 # 08 双子星 DEM 发射器/发射舱 美术需求
 
 > 双子星 DEM 发射器 `astd_gemini_dem_launcher`（中型导弹）/ 发射舱 `astd_gemini_dem_pod`（大型导弹）
-> 实装规格：`docs/design/weapons/impl/10-gemini-dem.md`；线路：ARC 蓝线量产（蓝图）
+> 实装规格：`docs/design/weapons/blue/20-production.md`；线路：ARC 蓝线量产（蓝图）
 
 ## 1. 定位与体感目标
 
