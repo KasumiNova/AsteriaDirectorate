@@ -29,7 +29,7 @@ starsector {
     deployDirName.set("ASTD")
     modName.set("Asteria Directorate 菀星设计总局")
     author.set("Hikari_Nova, 五六式海猫(五六猫), 影之光")
-    description.set("高价值赏金(HVB) 扩展包，讲述着一个鼎盛强大的军工复合体在大崩塌后没落的故事。")
+    description.set("围绕菀星设计总局展开的阵营与赏金扩展包，讲述驻守深空裂隙边疆的学者城邦抵御异化晶潮的故事。")
     gameVersion.set("0.98a")
     modPlugin.set("cn.kasuminova.astd.AsteriaDirectoratePlugin")
     dependency("lw_lazylib", "LazyLib")

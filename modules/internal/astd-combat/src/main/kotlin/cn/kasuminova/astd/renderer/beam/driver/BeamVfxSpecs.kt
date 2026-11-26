@@ -10,26 +10,17 @@ import cn.kasuminova.astd.impl.render.BeamMicroBeamComponent
 import cn.kasuminova.astd.impl.render.BeamMuzzleComponent
 import cn.kasuminova.astd.impl.render.BeamRingComponent
 import cn.kasuminova.astd.impl.render.GcBeam
-import cn.kasuminova.astd.impl.render.PsiHelixComponent
-import cn.kasuminova.astd.impl.render.PsiSiphonComponent
 import cn.kasuminova.astd.impl.render.renderEntity
 
 object BeamVfxSpecs {
 
     private val builders: Map<String, () -> RenderEntity> = mapOf(
-        "astd_psi_omega" to { psiOmega() },
         "astd_annihilation_vortex" to { annihilationVortex() },
     )
 
     fun has(id: String): Boolean = builders.containsKey(id)
 
     fun build(id: String): RenderEntity? = builders[id]?.invoke()
-
-    private fun psiOmega(): RenderEntity = renderEntity("astd_psi_omega") {
-        addChild(BeamCoreComponent("astd_psi_omega_core"))
-        addChild(PsiHelixComponent("astd_psi_omega_helix"))
-        addChild(PsiSiphonComponent("astd_psi_omega_siphon"))
-    }
 
     private fun annihilationVortex(): RenderEntity = renderEntity("astd_annihilation_vortex") {
         addChild(BeamCoreComponent("astd_annihilation_vortex_core", AvBeam.coreSpec()))

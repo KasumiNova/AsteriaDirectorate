@@ -30,10 +30,10 @@ data class BeamCorePieceSpec(
 )
 
 data class BeamCoreSpec(
-    val coreColor0: Color = Color(30, 0, 70, 240),
-    val coreColor1: Color = Color(55, 5, 110, 240),
-    val glowColor0: Color = Color(65, 15, 130, 220),
-    val glowColor1: Color = Color(110, 35, 180, 220),
+    val coreColor0: Color = Color.WHITE,
+    val coreColor1: Color = Color.WHITE,
+    val glowColor0: Color = Color.WHITE,
+    val glowColor1: Color = Color.WHITE,
     val coreWidthBase: Float = 0.92f,
     val coreWidthRamp: Float = 0.55f,
     val coreWidthMin: Float = 10f,
@@ -61,65 +61,12 @@ data class BeamCoreSpec(
     val jitterPower: Float = 0.03f,
     val corePath: String = BeamSprites.CORE_PATH,
     val fringePath: String = BeamSprites.FRINGE_PATH,
-    val pieces: List<BeamCorePieceSpec> = defaultPsiPieces(),
-) {
-    companion object {
-        fun defaultPsiPieces(): List<BeamCorePieceSpec> {
-            val core = Color(30, 0, 70, 240)
-            val glow = Color(65, 15, 130, 220)
-            return listOf(
-                BeamCorePieceSpec(
-                    reversedU = false,
-                    useGlowWidth = false,
-                    palette = BeamPalette.CORE,
-                    baseAlpha = 0.55f * 0.50f,
-                    emissiveAlpha = 0.45f * 0.50f,
-                    mixPower = 3.6f,
-                    texSpeed = -540f,
-                    createDiffuse = core,
-                    createFringe = glow
-                ),
-                BeamCorePieceSpec(
-                    reversedU = true,
-                    useGlowWidth = false,
-                    palette = BeamPalette.CORE,
-                    baseAlpha = 0.20f * 0.50f,
-                    emissiveAlpha = 0.22f * 0.50f,
-                    mixPower = 3.2f,
-                    texSpeed = -540f * -0.92f,
-                    createDiffuse = core,
-                    createFringe = glow
-                ),
-                BeamCorePieceSpec(
-                    reversedU = false,
-                    useGlowWidth = true,
-                    palette = BeamPalette.GLOW,
-                    baseAlpha = 0.14f,
-                    emissiveAlpha = 0.50f,
-                    mixPower = 3.0f,
-                    texSpeed = -340f,
-                    createDiffuse = glow,
-                    createFringe = glow
-                ),
-                BeamCorePieceSpec(
-                    reversedU = true,
-                    useGlowWidth = true,
-                    palette = BeamPalette.GLOW,
-                    baseAlpha = 0.08f,
-                    emissiveAlpha = 0.28f,
-                    mixPower = 2.8f,
-                    texSpeed = -340f * -0.92f,
-                    createDiffuse = glow,
-                    createFringe = glow
-                ),
-            )
-        }
-    }
-}
+    val pieces: List<BeamCorePieceSpec>,
+)
 
 class BeamCoreComponent(
     id: String,
-    private val spec: BeamCoreSpec = BeamCoreSpec(),
+    private val spec: BeamCoreSpec,
     layer: CombatEngineLayers = CombatEngineLayers.ABOVE_SHIPS_AND_MISSILES_LAYER,
     renderOrder: Int = RENDER_ORDER,
 ) : RenderEntityImpl(id, layer, renderOrder) {

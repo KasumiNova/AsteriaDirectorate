@@ -15,4 +15,3 @@
 
 - `purple/20-production.md`：量产武器（`引力坍缩炮` GCP 系列 ×4）。
 - `purple/30-superlative.md`：稀有与准超规格武器（`湮灭涡旋`、`辉星 MRM` 发射器/舱、`源生冰晶 MIRV` 发射器/舱）。
-- `purple/40-omega.md`：待重构特殊光束武器（`astd_psi_omega`，保留 CR/PPT 虹吸机制与双螺旋光束特效，世界观归属与名称待随新设定重定）。

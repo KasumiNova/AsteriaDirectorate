@@ -55,7 +55,6 @@ internal class ASTDDevContentSelectorTest {
         assertTrue(ASTDDevContentSelector.isDevStorageWeapon(rows.getValue("astd_starfall_echo").toWeaponRow()))
         assertTrue(ASTDDevContentSelector.isDevStorageWeapon(rows.getValue("astd_starfall_wing").toWeaponRow()))
         assertTrue(ASTDDevContentSelector.isDevStorageWeapon(rows.getValue("astd_gcp12").toWeaponRow()))
-        assertTrue(ASTDDevContentSelector.isDevStorageWeapon(rows.getValue("astd_psi_omega").toWeaponRow()))
 
         val hiddenRealWeapon = ASTDDevContentSelector.WeaponRow(
             id = "sample_hidden_real_weapon",

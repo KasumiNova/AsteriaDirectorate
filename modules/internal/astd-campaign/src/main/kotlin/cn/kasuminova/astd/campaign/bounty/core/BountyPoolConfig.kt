@@ -15,9 +15,6 @@ data class BountyPoolConfig(
 
         fun forBountyKey(key: String?): BountyPoolConfig = OVERRIDES[key] ?: DEFAULT
 
-        fun pickPoolSide(addedAstd: Int, addedRemnant: Int): PoolSide =
-            if (addedAstd <= addedRemnant) PoolSide.ASTD else PoolSide.REMNANT
-
         val ASTD_POOLS: Map<ShipAPI.HullSize, List<String>> = mapOf(
             ShipAPI.HullSize.CAPITAL_SHIP to listOf(
                 "astd_xc_102_Standard",
@@ -43,28 +40,6 @@ data class BountyPoolConfig(
                 "astd_lh_001_Missile",
                 "astd_lh_002_Standard",
                 "astd_lh_002_Omega",
-            ),
-        )
-
-        val REMNANT_POOLS: Map<ShipAPI.HullSize, List<String>> = mapOf(
-            ShipAPI.HullSize.CAPITAL_SHIP to listOf(
-                "radiant_Standard",
-                "nova_Standard",
-            ),
-            ShipAPI.HullSize.CRUISER to listOf(
-                "apex_Standard",
-                "brilliant_Standard",
-            ),
-            ShipAPI.HullSize.DESTROYER to listOf(
-                "fulgent_Assault",
-                "fulgent_Support",
-                "scintilla_Strike",
-                "scintilla_Support",
-            ),
-            ShipAPI.HullSize.FRIGATE to listOf(
-                "lumen_Standard",
-                "glimmer_Assault",
-                "glimmer_Support",
             ),
         )
 
@@ -107,7 +82,6 @@ data class BountyPoolConfig(
             "sms_crystalline_pseudocore" to 2f,
         )
 
-        /** 等级对齐原版 AICoreOfficerPluginImpl：alpha 7 / beta 5 / gamma 3。 */
         val VANILLA_CORE_LEVELS: Map<String, Int> = mapOf(
             "alpha_core" to 7,
             "beta_core" to 5,
@@ -115,5 +89,3 @@ data class BountyPoolConfig(
         )
     }
 }
-
-enum class PoolSide { ASTD, REMNANT }

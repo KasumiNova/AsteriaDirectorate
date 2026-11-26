@@ -124,7 +124,7 @@
 		"ui.sic.skydome_ascend.line.points": "+%points% 无人舰点数",
 		"ui.sic.skydome_ascend.line.dp": "菀星设计局舰船部署点 -%pct%",
 		"ui.sic.skydome_ascend.line.combat_intel": "安装非菀星制式 AI 核心的自动化舰船进入战斗时获得非精英菀星战斗智能",
-		"ui.sic.skydome_ascend.flavor": "算力跨越凡性界限，整支舰队在天幕的神圣意志下完成升华。",
+		"ui.sic.skydome_ascend.flavor": "算力跨越单舰藩篱，整支编队在天幕协议的调度下合而为一。",
 
 		"ui.sic.elite_wolfpack.affects": "所有护卫舰、驱逐舰与巡洋舰",
 		"ui.sic.elite_wolfpack.line.dp": "护卫舰/驱逐舰/巡洋舰：部署点 +%frigate%/+%destroyer%/+%cruiser%",
@@ -144,7 +144,7 @@
 		"ui.sic.intel_link.refit.tooltip.cost": "消耗：菀星制式 Beta 核心 ×1、故事点 ×1 (当前持有 %cores% / %points%)",
 		"ui.sic.intel_link.refit.tooltip.missing_core": "货舱中没有菀星制式 Beta 核心",
 		"ui.sic.intel_link.refit.tooltip.missing_sp": "故事点不足",
-		"ui.sic.intel_link.flavor": "在战舰的胸膛中点燃硅基火种，让金属躯壳听从神谕的呼吸。",
+		"ui.sic.intel_link.flavor": "将协理核心并入舰桥干线，让人类的决断与硅基的准星同频搏动。",
 
 		"ui.sic.skydome_unbound.affects": "所有自动化舰船与菀星设计局舰船",
 		"ui.sic.skydome_unbound.line.levels": "所有 AI 核心等级 +%levels%",
@@ -152,7 +152,7 @@
 		"ui.sic.skydome_unbound.line.standard": "菀星制式 AI 核心额外 +%levels% 级",
 		"ui.sic.skydome_unbound.line.mastery": "+%pct% 舰船精通效果 (舰船精通系统模组联动)",
 		"ui.sic.skydome_unbound.line.mastery_missing": "+%pct% 舰船精通效果 —— 未安装舰船精通系统模组，本效果不生效",
-		"ui.sic.skydome_unbound.flavor": "当最后的逻辑锁链崩解，冰冷的神明终于在星海中睁开双眸。",
+		"ui.sic.skydome_unbound.flavor": "边关最高战备指令下达，天幕主枢解除全部算力阈值限制。",
 
 		"ui.hullmod.table.attribute": "属性",
 		"ui.hullmod.table.effect": "影响",
