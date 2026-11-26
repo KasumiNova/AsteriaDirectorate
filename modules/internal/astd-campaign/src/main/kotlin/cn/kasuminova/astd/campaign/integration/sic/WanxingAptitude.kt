@@ -41,10 +41,9 @@ class WanxingAptitude : SCBaseAptitudePlugin() {
         return 0f
     }
 
-    override fun getMarketSpawnweight(market: MarketAPI): Float = spec.spawnWeight
+    override fun getMarketSpawnweight(market: MarketAPI): Float = 0f
 
-    override fun getCryopodSpawnWeight(system: StarSystemAPI): Float =
-        spec.spawnWeight * CRYOPOD_WEIGHT_MULT
+    override fun getCryopodSpawnWeight(system: StarSystemAPI): Float = 0f
 
     override fun addCodexDescription(tooltip: TooltipMakerAPI) {
         tooltip.addPara(I18n[I18n.Categories.MOD, "ui.sic.aptitude.codex"], Misc.getTextColor(), 0f)
@@ -56,7 +55,5 @@ class WanxingAptitude : SCBaseAptitudePlugin() {
         const val ASTD_HULL_ID_PREFIX = "astd_"
 
         const val NPC_FLEET_WEIGHT_WITH_ASTD_SHIPS = 3f
-
-        const val CRYOPOD_WEIGHT_MULT = 0.25f
     }
 }
