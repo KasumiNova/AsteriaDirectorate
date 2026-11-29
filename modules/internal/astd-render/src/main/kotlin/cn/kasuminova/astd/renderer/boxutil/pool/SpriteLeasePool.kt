@@ -36,10 +36,10 @@ class SpriteLeaseSpec(
     val spritePath: String? = null,
     val sprite: SpriteAPI? = null,
     val texId: Int? = null,
-    val uvStartX: Float = 0f,
-    val uvStartY: Float = 0f,
-    val uvEndX: Float = 1f,
-    val uvEndY: Float = 1f,
+    val uvStartX: Float? = null,
+    val uvStartY: Float? = null,
+    val uvEndX: Float? = null,
+    val uvEndY: Float? = null,
     val bindEmissive: Boolean = false,
     val baseSizeHalfWidth: Float,
     val baseSizeHalfHeight: Float,
@@ -407,14 +407,17 @@ internal class SpriteLeaseBinding(
 
     private fun resetEntity(e: SpriteEntity, spec: SpriteLeaseSpec, index: Int) {
         val mat = e.materialData
+        var boundSprite: SpriteAPI? = null
         when {
             spec.spritePath != null -> {
                 val s = resolveSprite(spec.spritePath)
+                boundSprite = s
                 mat.setDiffuse(s)
                 mat.setEmissive(if (spec.bindEmissive) s else BoxDatabase.BUtil_NONE)
             }
 
             spec.sprite != null -> {
+                boundSprite = spec.sprite
                 mat.setDiffuse(spec.sprite)
                 mat.setEmissive(if (spec.bindEmissive) spec.sprite else BoxDatabase.BUtil_NONE)
             }
@@ -424,8 +427,7 @@ internal class SpriteLeaseBinding(
                 if (spec.bindEmissive) mat.setEmissive(spec.texId) else mat.setEmissive(BoxDatabase.BUtil_NONE)
             }
         }
-        e.setUVStart(spec.uvStartX, spec.uvStartY)
-        e.setUVEnd(spec.uvEndX, spec.uvEndY)
+        syncSpriteEntityUv(e, boundSprite, spec.uvStartX, spec.uvStartY, spec.uvEndX, spec.uvEndY)
         e.setBaseSizePerTiles(spec.baseSizeHalfWidth, spec.baseSizeHalfHeight)
 
         mat.setColor(spec.color)
@@ -492,4 +494,22 @@ internal class SpriteLeaseBinding(
     companion object {
         private const val OVERFLOW_WARN_STRIDE = 64
     }
+}
+
+// 原版无 NPOT 支持时会把非 2 的幂贴图补齐到 2 的幂；无参 SpriteEntity 不会同步 SpriteAPI 的有效 UV 范围，须显式对齐。
+internal fun syncSpriteEntityUv(
+    entity: SpriteEntity,
+    sprite: SpriteAPI?,
+    uvStartX: Float? = null,
+    uvStartY: Float? = null,
+    uvEndX: Float? = null,
+    uvEndY: Float? = null,
+) {
+    val validSpriteUv = sprite != null && sprite.texWidth > 0f && sprite.texHeight > 0f
+    val defaultStartX = if (validSpriteUv) sprite!!.texX else 0f
+    val defaultStartY = if (validSpriteUv) sprite!!.texY else 0f
+    val defaultEndX = if (validSpriteUv) sprite!!.texX + sprite.texWidth else 1f
+    val defaultEndY = if (validSpriteUv) sprite!!.texY + sprite.texHeight else 1f
+    entity.setUVStart(uvStartX ?: defaultStartX, uvStartY ?: defaultStartY)
+    entity.setUVEnd(uvEndX ?: defaultEndX, uvEndY ?: defaultEndY)
 }

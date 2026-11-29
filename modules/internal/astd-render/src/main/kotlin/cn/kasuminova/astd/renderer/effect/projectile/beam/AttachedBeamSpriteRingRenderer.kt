@@ -4,6 +4,7 @@ import cn.kasuminova.astd.renderer.boxutil.pool.PooledCombatVfx
 import cn.kasuminova.astd.renderer.boxutil.pool.SpriteLease
 import cn.kasuminova.astd.renderer.boxutil.pool.SpriteLeaseKey
 import cn.kasuminova.astd.renderer.boxutil.pool.SpriteLeaseSpec
+import cn.kasuminova.astd.renderer.boxutil.pool.syncSpriteEntityUv
 
 import com.fs.starfarer.api.Global
 import com.fs.starfarer.api.combat.CombatEngineAPI
@@ -218,15 +219,21 @@ internal object AttachedBeamSpriteRingRenderer {
         // 层位/混合模式由租约键在检出时固定，检出后只允许重涂材质与贴图，改写会污染池内其他租约
         val s = try {
             GeneratedRingSprite.getOrCreateSprite()
-        } catch (_: Throwable) {
+        } catch (e: Exception) {
+            if (!warnedRingSpriteFail) {
+                warnedRingSpriteFail = true
+                log.warn("BoxUtil sprite ring 生成环贴图获取异常，改用 BUtil_ONE（去重后仅记一次）", e)
+            }
             null
         }
         if (s != null) {
             sprite.setDiffuseSprite(s)
             sprite.setEmissiveSprite(s)
+            syncSpriteEntityUv(sprite, s)
         } else {
             sprite.materialData.setDiffuse(BoxDatabase.BUtil_ONE)
             sprite.materialData.setEmissive(BoxDatabase.BUtil_ONE)
+            syncSpriteEntityUv(sprite, BoxDatabase.BUtil_ONE)
         }
 
         val rgb = Color(spec.color.red, spec.color.green, spec.color.blue, 255)
