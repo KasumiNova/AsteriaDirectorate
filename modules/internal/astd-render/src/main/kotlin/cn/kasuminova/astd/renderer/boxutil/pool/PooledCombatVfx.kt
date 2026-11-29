@@ -189,6 +189,7 @@ object PooledCombatVfx {
                 e.setAdditiveBlend()
                 e.materialData.setDiffuse(sprite)
                 e.materialData.setEmissive(sprite)
+                syncSpriteEntityUv(e, sprite)
                 e.materialData.alphaToEmissive = key.alphaToEmissive
                 e.materialData.isColorToEmissive = 0f
                 e.materialData.glowPower = key.glowPower

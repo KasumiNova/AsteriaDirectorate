@@ -16,10 +16,10 @@ import com.fs.starfarer.api.combat.CombatEngineLayers
 import com.fs.starfarer.api.combat.ShipAPI
 import com.fs.starfarer.api.combat.ViewportAPI
 import com.fs.starfarer.api.input.InputEventAPI
+import org.lazywizard.lazylib.ui.FontException
 import org.lazywizard.lazylib.ui.LazyFont
 import org.lwjgl.opengl.GL11
 import org.lwjgl.util.vector.Vector2f
-import org.magiclib.util.MagicUI
 import java.awt.Color
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -44,12 +44,12 @@ object Xc002GhostWingsEffect {
     private const val JITTER_AMPLITUDE = 2.5f
 
     private const val HUD_BAR_OFFSET_Y = 16f
-
-    private const val LABEL_GAP = 5f
-
-    private const val LABEL_FONT_SIZE = 10f
-
+    private const val HUD_BAR_WIDTH = 59f
     private const val HUD_BAR_HEIGHT = 5f
+    private const val LABEL_GAP = 5f
+    private const val LABEL_FONT_SIZE = 10f
+    private const val LABEL_FONT_PATH = "graphics/fonts/victor10.fnt"
+    private const val DIALOG_ALPHA_MULT = 0.33f
 
     private const val AFTERIMAGE_INTERVAL_MID = 0.08f
     private const val AFTERIMAGE_ALPHA = 0.12f
@@ -66,7 +66,9 @@ object Xc002GhostWingsEffect {
 
     private val loadedSprites = mutableSetOf<String>()
 
-    private val labelFontMissing = java.util.concurrent.atomic.AtomicBoolean(false)
+    private var labelDrawable: LazyFont.DrawableString? = null
+    private var labelFontLoadFailed = false
+    private var lastLabelText: String? = null
 
     fun preloadTextures() {
         var loaded = 0
@@ -75,8 +77,8 @@ object Xc002GhostWingsEffect {
                 Global.getSettings().loadTexture(path)
                 loadedSprites += path
                 loaded++
-            } catch (t: Throwable) {
-                log.warn("[ASTD] 虚数之翼光翼贴图预加载失败 $path", t)
+            } catch (e: Exception) {
+                log.warn("[ASTD] 虚数之翼光翼贴图预加载失败 $path", e)
             }
         }
         log.info("[ASTD] 虚数之翼光翼贴图预加载完成：$loaded/2")
@@ -88,8 +90,8 @@ object Xc002GhostWingsEffect {
                 val plugin = Plugin(engine)
                 engine.addPlugin(plugin)
                 engine.customData[ENGINE_KEY] = plugin
-            } catch (t: Throwable) {
-                log.warn("[ASTD] 虚数之翼光翼插件安装失败", t)
+            } catch (e: Exception) {
+                log.warn("[ASTD] 虚数之翼光翼插件安装失败", e)
             }
         }
         if (engine.customData[HUD_ENGINE_KEY] == null) {
@@ -97,9 +99,31 @@ object Xc002GhostWingsEffect {
                 val hud = HudPlugin(engine)
                 engine.addPlugin(hud)
                 engine.customData[HUD_ENGINE_KEY] = hud
-            } catch (t: Throwable) {
-                log.warn("[ASTD] 虚数之翼充能条插件安装失败", t)
+            } catch (e: Exception) {
+                log.warn("[ASTD] 虚数之翼充能条插件安装失败", e)
             }
+        }
+    }
+
+    private fun resolveLabelDrawable(): LazyFont.DrawableString? {
+        labelDrawable?.let { return it }
+        if (labelFontLoadFailed) return null
+        return try {
+            val font = LazyFont.loadFont(LABEL_FONT_PATH)
+            val drawable = font.createText("", HUD_CHARGE_LOW, LABEL_FONT_SIZE, Float.MAX_VALUE, Float.MAX_VALUE)
+            drawable.anchor = LazyFont.TextAnchor.CENTER_RIGHT
+            drawable.alignment = LazyFont.TextAlignment.RIGHT
+            labelDrawable = drawable
+            lastLabelText = null
+            drawable
+        } catch (e: FontException) {
+            labelFontLoadFailed = true
+            log.warn("[ASTD] 虚数之翼充能条字体加载失败（$LABEL_FONT_PATH），充能状态文字将缺席", e)
+            null
+        } catch (e: RuntimeException) {
+            labelFontLoadFailed = true
+            log.warn("[ASTD] 虚数之翼充能条字体初始化失败（$LABEL_FONT_PATH），充能状态文字将缺席", e)
+            null
         }
     }
 
@@ -265,62 +289,124 @@ object Xc002GhostWingsEffect {
             if (ship.hullSpec?.hullId != HULL_ID && ship.hullSpec?.baseHullId != HULL_ID) return
             val pool = ImaginaryCharge.peek(ship) ?: return
 
-            // MagicUI 文字路径在现有投影上追加 glOrtho 且不改回矩阵模式与视口，必须以单位矩阵起步并整体隔离
-            GL11.glPushAttrib(GL11.GL_TRANSFORM_BIT or GL11.GL_VIEWPORT_BIT or GL11.GL_ENABLE_BIT or GL11.GL_COLOR_BUFFER_BIT or GL11.GL_CURRENT_BIT)
-            GL11.glMatrixMode(GL11.GL_PROJECTION)
-            GL11.glPushMatrix()
-            GL11.glLoadIdentity()
+            val commandAlpha = (1f - (engine.combatUI?.commandUIOpacity ?: 0f)).coerceIn(0f, 1f)
+            val dialogMult = if (engine.isUIShowingDialog) DIALOG_ALPHA_MULT else 1f
+            val uiAlpha = (commandAlpha * dialogMult * viewport.alphaMult).coerceIn(0f, 1f)
+            if (uiAlpha <= 0.005f) return
+
+            // renderInUICoords 已建立逻辑 UI 投影，严禁压入 GL_PROJECTION（部分驱动栈深仅 4 层）；
+            // 固定在 GL_MODELVIEW 执行，确保 LazyFont.draw 的 push/pop 不触碰投影矩阵栈。
+            GL11.glPushAttrib(
+                GL11.GL_TRANSFORM_BIT or
+                    GL11.GL_ENABLE_BIT or
+                    GL11.GL_TEXTURE_BIT or
+                    GL11.GL_COLOR_BUFFER_BIT or
+                    GL11.GL_CURRENT_BIT or
+                    GL11.GL_LINE_BIT,
+            )
             GL11.glMatrixMode(GL11.GL_MODELVIEW)
             GL11.glPushMatrix()
-            GL11.glLoadIdentity()
             try {
-                drawHudBar(ship, pool)
+                drawHudBar(viewport, ship, pool, uiAlpha)
             } finally {
                 GL11.glMatrixMode(GL11.GL_MODELVIEW)
-                GL11.glPopMatrix()
-                GL11.glMatrixMode(GL11.GL_PROJECTION)
                 GL11.glPopMatrix()
                 GL11.glPopAttrib()
             }
         }
 
-        private fun drawHudBar(ship: ShipAPI, pool: ImaginaryCharge) {
-            val viewport = engine.viewport ?: return
+        private fun drawHudBar(
+            viewport: ViewportAPI,
+            ship: ShipAPI,
+            pool: ImaginaryCharge,
+            uiAlpha: Float,
+        ) {
             val fill = (pool.charge / ImaginaryWingsTuning.CHARGE_MAX).coerceIn(0f, 1f)
             val color = if (pool.charge > ImaginaryWingsTuning.EXCHANGE_THRESHOLD) HUD_CHARGE_READY else HUD_CHARGE_LOW
-            MagicUI.drawHUDStatusBar(ship, fill, color, HUD_BORDER, 0f, null, null, true)
 
-            val text = MagicUI.TODRAW10
-            if (text == null) {
-                if (labelFontMissing.compareAndSet(false, true)) {
-                    log.warn("[ASTD] MagicUI 小字号字体缺失（TODRAW10 为空），虚数之翼充能条的状态词无法绘制")
-                }
-                return
-            }
-            val percent = I18n.t(I18n.Categories.MOD, "hud.imaginary_wings.line.percent", "value" to pool.charge.roundToInt())
-            val label = I18n[I18n.Categories.MOD, "hud.imaginary_wings.line.label"]
             val screenX = viewport.convertWorldXtoScreenX(ship.location.x).toInt().toFloat()
             val screenY = viewport.convertWorldYtoScreenY(ship.location.y).toInt().toFloat()
-            val anchor = text.anchor
-            val alignment = text.alignment
-            val fontSize = text.fontSize
-            val previousText = text.text
-            val previousColor = text.baseColor
-            try {
-                text.anchor = LazyFont.TextAnchor.CENTER_RIGHT
-                text.alignment = LazyFont.TextAlignment.RIGHT
-                text.fontSize = LABEL_FONT_SIZE * MagicUI.UI_SCALING
-                MagicUI.addStatusText(
-                    ship, "$percent\n$label", color,
-                    Vector2f(screenX - LABEL_GAP, screenY + HUD_BAR_OFFSET_Y + HUD_BAR_HEIGHT / 2f),
-                )
-            } finally {
-                text.anchor = anchor
-                text.alignment = alignment
-                text.fontSize = fontSize
-                text.text = previousText
-                text.baseColor = previousColor
+            val viewMult = viewport.viewMult.coerceAtLeast(0.01f)
+            val offsetX = (-ship.collisionRadius / viewMult).toInt().toFloat()
+            val offsetY = (ship.collisionRadius / viewMult).toInt().toFloat()
+
+            val barX = screenX + offsetX
+            val barY = screenY + HUD_BAR_OFFSET_Y + offsetY
+            val shadowX = barX + 1f
+            val shadowY = barY - 1f
+            val fillWidth = (HUD_BAR_WIDTH * fill).toInt().toFloat()
+
+            GL11.glDisable(GL11.GL_TEXTURE_2D)
+            GL11.glEnable(GL11.GL_BLEND)
+            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA)
+
+            if (fillWidth > 0f) {
+                GL11.glBegin(GL11.GL_TRIANGLE_STRIP)
+                GL11.glColor4f(0f, 0f, 0f, uiAlpha)
+                GL11.glVertex2f(shadowX - 1f, shadowY)
+                GL11.glVertex2f(shadowX + fillWidth, shadowY)
+                GL11.glVertex2f(shadowX - 1f, shadowY + HUD_BAR_HEIGHT + 1f)
+                GL11.glVertex2f(shadowX + fillWidth, shadowY + HUD_BAR_HEIGHT + 1f)
+                GL11.glEnd()
             }
+
+            GL11.glLineWidth(1f)
+            GL11.glBegin(GL11.GL_LINES)
+            drawBarBorderVertices(shadowX, shadowY, 0f, 0f, 0f, uiAlpha)
+            drawBarBorderVertices(barX, barY, 0f, 0f, 0f, uiAlpha)
+            drawBarBorderVertices(
+                barX,
+                barY,
+                HUD_BORDER.red / 255f,
+                HUD_BORDER.green / 255f,
+                HUD_BORDER.blue / 255f,
+                uiAlpha,
+            )
+            GL11.glEnd()
+
+            if (fillWidth > 0f) {
+                GL11.glBegin(GL11.GL_TRIANGLE_STRIP)
+                GL11.glColor4f(
+                    color.red / 255f,
+                    color.green / 255f,
+                    color.blue / 255f,
+                    uiAlpha * (color.alpha / 255f),
+                )
+                GL11.glVertex2f(barX, barY)
+                GL11.glVertex2f(barX + fillWidth, barY)
+                GL11.glVertex2f(barX, barY + HUD_BAR_HEIGHT)
+                GL11.glVertex2f(barX + fillWidth, barY + HUD_BAR_HEIGHT)
+                GL11.glEnd()
+            }
+
+            val drawable = resolveLabelDrawable() ?: return
+            val percent = I18n.t(I18n.Categories.MOD, "hud.imaginary_wings.line.percent", "value" to pool.charge.roundToInt())
+            val label = I18n[I18n.Categories.MOD, "hud.imaginary_wings.line.label"]
+            val content = "$percent\n$label"
+            if (content != lastLabelText) {
+                drawable.text = content
+                lastLabelText = content
+            }
+
+            val labelX = barX - LABEL_GAP
+            val labelY = barY + HUD_BAR_HEIGHT / 2f
+            val textAlpha = (uiAlpha * (color.alpha / 255f) * 255f).roundToInt().coerceIn(0, 255)
+            val shadowTextAlpha = (uiAlpha * 255f).roundToInt().coerceIn(0, 255)
+
+            drawable.baseColor = Color(0, 0, 0, shadowTextAlpha)
+            drawable.draw(labelX + 1f, labelY - 1f)
+            drawable.baseColor = Color(color.red, color.green, color.blue, textAlpha)
+            drawable.draw(labelX, labelY)
+        }
+
+        private fun drawBarBorderVertices(x: Float, y: Float, r: Float, g: Float, b: Float, a: Float) {
+            GL11.glColor4f(r, g, b, a)
+            GL11.glVertex2f(x, y - 1f)
+            GL11.glVertex2f(x + 3f, y - 1f)
+            GL11.glVertex2f(x, y + HUD_BAR_HEIGHT)
+            GL11.glVertex2f(x + 3f, y + HUD_BAR_HEIGHT)
+            GL11.glVertex2f(x + HUD_BAR_WIDTH, y)
+            GL11.glVertex2f(x + HUD_BAR_WIDTH, y + HUD_BAR_HEIGHT)
         }
     }
 }
