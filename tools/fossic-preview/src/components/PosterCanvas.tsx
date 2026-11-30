@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { renderPoster } from '../render'
-import { layoutSpecs } from '../render/shared'
-import type { ImageAssets, PosterSettings } from '../render/shared'
+import { scaledLayoutSize } from '../render/shared'
+import type { ImageAssets, PosterLayout, PosterSettings } from '../render/shared'
 
 interface PosterCanvasProps {
   settings: PosterSettings
@@ -12,16 +12,25 @@ interface PosterCanvasProps {
   onRenderError: (message: string) => void
 }
 
-const labels = {
+const labels: Record<PosterLayout, string> = {
   atlasArc: '星坠设计舰船技术图版预览',
   atlasLens: '紫菀设计舰船技术图版预览',
+  atlasWeapons: '菀星设计总局现役武备图版预览',
   banner: '循环动画横幅预览',
 }
 
-export default function PosterCanvas({ settings, assets, resourcesReady, playing, scale, onRenderError }: PosterCanvasProps) {
+export default function PosterCanvas({
+  settings,
+  assets,
+  resourcesReady,
+  playing,
+  scale,
+  onRenderError,
+}: PosterCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const timeRef = useRef(0)
-  const spec = layoutSpecs[settings.layout]
+  const hadErrorRef = useRef(false)
+  const pixel = scaledLayoutSize(settings.layout, scale)
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -34,9 +43,13 @@ export default function PosterCanvas({ settings, assets, resourcesReady, playing
       try {
         timeRef.current = time
         renderPoster(canvas, settings, assets, scale, time)
-        onRenderError('')
+        if (hadErrorRef.current) {
+          hadErrorRef.current = false
+          onRenderError('')
+        }
       } catch (error) {
         console.error(error)
+        hadErrorRef.current = true
         onRenderError(error instanceof Error ? error.message : String(error))
         active = false
       }
@@ -60,8 +73,8 @@ export default function PosterCanvas({ settings, assets, resourcesReady, playing
     <canvas
       ref={canvasRef}
       className={`poster-canvas poster-canvas--${settings.layout}`}
-      width={spec.width * scale}
-      height={spec.height * scale}
+      width={pixel.width}
+      height={pixel.height}
       role="img"
       aria-label={labels[settings.layout]}
     />

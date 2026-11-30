@@ -5,15 +5,13 @@ let rubikRequest: Promise<void> | null = null
 function loadRubik(): Promise<void> {
   if (rubikRequest) return rubikRequest
   rubikRequest = (async () => {
-    const faces = await Promise.all([400, 500, 600].map((weight) => (
-      document.fonts.load(`${weight} 16px "Rubik"`)
-    )))
-    if (faces.some((items) => items.length === 0)) {
-      throw new Error('Rubik 字体加载失败')
+    const faces = await document.fonts.load('400 16px "Rubik"')
+    if (faces.length === 0) {
+      throw new Error('Rubik Regular 字体加载失败')
     }
     await document.fonts.ready
-    if (!document.fonts.check('500 16px "Rubik"')) {
-      throw new Error('Rubik 字体未能注册到文档')
+    if (!document.fonts.check('400 16px "Rubik"')) {
+      throw new Error('Rubik Regular 字体未能注册到文档')
     }
   })().catch((error: unknown) => {
     rubikRequest = null

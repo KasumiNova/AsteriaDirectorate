@@ -1,7 +1,7 @@
 import { fetchFile } from '@ffmpeg/util'
 import type { FFmpeg } from '@ffmpeg/ffmpeg'
 import { renderPoster } from '../render'
-import { BANNER_DURATION_SECONDS } from '../render/banner'
+import { BANNER_DEFAULT_DURATION_SECONDS } from '../render/banner'
 import type { ImageAssets, PosterSettings } from '../render/shared'
 import { withFFmpegOperation } from './engine'
 
@@ -148,11 +148,13 @@ export function encodeBanner(
   return withFFmpegOperation(async (ffmpeg) => {
     const files: string[] = []
     const output = `fossic-banner.${options.format}`
-    const frameCount = options.settings.bannerFps * BANNER_DURATION_SECONDS
+    const durationSeconds = Math.max(0.5, options.settings.bannerDuration || BANNER_DEFAULT_DURATION_SECONDS)
+    const frameCount = Math.max(1, Math.round(options.settings.bannerFps * durationSeconds))
     try {
       const canvas = document.createElement('canvas')
       for (let index = 0; index < frameCount; index += 1) {
-        renderPoster(canvas, options.settings, options.assets, options.scale, index / options.settings.bannerFps)
+        const t = (index / frameCount) * durationSeconds
+        renderPoster(canvas, options.settings, options.assets, options.scale, t)
         const blob = await pngBlob(canvas)
         const name = `frame-${String(index).padStart(3, '0')}.png`
         await ffmpeg.writeFile(name, new Uint8Array(await blob.arrayBuffer()))

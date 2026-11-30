@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { shipSources } from '../data/ships'
+import { weaponSources } from '../data/weapons'
 import type { ImageAssets } from './shared'
 
 const imageCache = new Map<string, Promise<HTMLImageElement>>()
@@ -12,7 +13,7 @@ function loadImage(source: string): Promise<HTMLImageElement> {
     const image = new Image()
     image.decoding = 'async'
     image.onload = () => resolve(image)
-    image.onerror = () => reject(new Error(`图片加载失败：${source}`))
+    image.onerror = () => reject(new Error(`图片加载失败: ${source}`))
     image.src = source
   })
   imageCache.set(source, request)
@@ -20,11 +21,12 @@ function loadImage(source: string): Promise<HTMLImageElement> {
   return request
 }
 
-const sources = [
-  '/assets/backgrounds/deep-space-hero.png',
-  '/assets/backgrounds/deep-space-atlas.png',
+export const allAssetSources = [
+  '/assets/backgrounds/singularity-nebula.png',
   '/assets/crest.png',
+  '/assets/faction_flag.png',
   ...new Set(shipSources),
+  ...new Set(weaponSources),
 ]
 
 export function usePosterAssets(): {
@@ -34,11 +36,11 @@ export function usePosterAssets(): {
 } {
   const [assets, setAssets] = useState<Map<string, HTMLImageElement>>(new Map())
   const [errors, setErrors] = useState<string[]>([])
-  const [pending, setPending] = useState(sources.length)
+  const [pending, setPending] = useState(allAssetSources.length)
 
   useEffect(() => {
     let active = true
-    sources.forEach((source) => {
+    allAssetSources.forEach((source) => {
       loadImage(source)
         .then((image) => {
           if (!active) return
@@ -48,7 +50,7 @@ export function usePosterAssets(): {
           console.error(error)
           if (!active) return
           const message = error instanceof Error ? error.message : String(error)
-          setErrors((current) => current.includes(message) ? current : [...current, message])
+          setErrors((current) => (current.includes(message) ? current : [...current, message]))
         })
         .finally(() => {
           if (active) setPending((current) => current - 1)
