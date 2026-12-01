@@ -5,6 +5,10 @@ import type { WeaponDamageType, WeaponIconSpec } from './weapons'
 export interface PageTextConfig {
   kicker: string
   title: string
+  sectionCapitalTitle: string
+  sectionCruiserTitle: string
+  sectionDestroyerTitle: string
+  sectionFrigateTitle: string
   sectionPrimaryTag: string
   sectionPrimaryTitle: string
   sectionSecondaryTag: string
@@ -101,6 +105,10 @@ export function createDefaultContent(): EditablePosterContent {
       atlasArc: {
         kicker: 'ASTERIA DIRECTORATE',
         title: '星坠设计 · 现役舰船图鉴',
+        sectionCapitalTitle: '主力舰',
+        sectionCruiserTitle: '巡洋舰',
+        sectionDestroyerTitle: '驱逐舰',
+        sectionFrigateTitle: '护卫舰',
         sectionPrimaryTag: '',
         sectionPrimaryTitle: '',
         sectionSecondaryTag: '',
@@ -110,6 +118,10 @@ export function createDefaultContent(): EditablePosterContent {
       atlasLens: {
         kicker: 'ASTERIA DIRECTORATE',
         title: '紫菀设计 · 现役舰船图鉴',
+        sectionCapitalTitle: '主力舰',
+        sectionCruiserTitle: '巡洋舰',
+        sectionDestroyerTitle: '驱逐舰',
+        sectionFrigateTitle: '护卫舰',
         sectionPrimaryTag: '',
         sectionPrimaryTitle: '舰载无人战机联队',
         sectionSecondaryTag: '',
@@ -119,6 +131,10 @@ export function createDefaultContent(): EditablePosterContent {
       atlasWeapons: {
         kicker: 'ASTERIA DIRECTORATE',
         title: '菀星设计总局 · 现役武备图鉴',
+        sectionCapitalTitle: '',
+        sectionCruiserTitle: '',
+        sectionDestroyerTitle: '',
+        sectionFrigateTitle: '',
         sectionPrimaryTag: 'ARC',
         sectionPrimaryTitle: '星坠设计',
         sectionSecondaryTag: 'LENS',

@@ -24,7 +24,7 @@ export function drawWeaponsAtlas(
   const visual = getActiveVisual(settings, 'atlasWeapons')
   const pageText = settings.content.pages.atlasWeapons
 
-  drawDarkNebulaBackdrop(ctx, assets, visual, width, height, colors.neutralAccent)
+  drawDarkNebulaBackdrop(ctx, assets, visual, width, height, colors.neutralAccent, 'atlasWeapons')
   drawPosterMasthead(
     ctx,
     assets,

@@ -23,6 +23,8 @@ function loadImage(source: string): Promise<HTMLImageElement> {
 
 export const allAssetSources = [
   '/assets/backgrounds/singularity-nebula.png',
+  '/assets/backgrounds/arc-nebula.png',
+  '/assets/backgrounds/lens-nebula.png',
   '/assets/crest.png',
   '/assets/faction_flag.png',
   ...new Set(shipSources),

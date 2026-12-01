@@ -17,6 +17,7 @@ import { usePosterAssets } from './render/assets'
 import {
   BANNER_DEFAULT_DURATION_SECONDS,
   BANNER_DEFAULT_FRAME_RATE,
+  BANNER_DEFAULT_KICKER_FONT_SIZE,
   BANNER_DEFAULT_RIGHT_WINDOW_HEIGHT,
 } from './render/banner'
 import { useRubikFont } from './render/fonts'
@@ -48,6 +49,7 @@ function createDefaultSettings(): PosterSettings {
     bannerTitle: '内容预览',
     bannerSide: '更新日志',
     bannerKicker: 'ASTERIA DIRECTORATE',
+    bannerKickerFontSize: BANNER_DEFAULT_KICKER_FONT_SIZE,
     bannerSideFontSize: 68,
     bannerRightWindowHeight: BANNER_DEFAULT_RIGHT_WINDOW_HEIGHT,
     bannerDuration: BANNER_DEFAULT_DURATION_SECONDS,
@@ -133,6 +135,12 @@ function loadSavedSettings(): PosterSettings {
       bannerSide: typeof parsed.bannerSide === 'string' ? parsed.bannerSide : defaults.bannerSide,
       bannerKicker:
         typeof parsed.bannerKicker === 'string' ? parsed.bannerKicker : defaults.bannerKicker,
+      bannerKickerFontSize: clampNum(
+        parsed.bannerKickerFontSize,
+        defaults.bannerKickerFontSize,
+        10,
+        28,
+      ),
       bannerSideFontSize: clampNum(parsed.bannerSideFontSize, defaults.bannerSideFontSize, 36, 104),
       bannerRightWindowHeight: clampNum(
         parsed.bannerRightWindowHeight,
@@ -197,8 +205,8 @@ const layoutCardItems: Record<AtlasLayout, { id: string; label: string }[]> = {
       'astd_zw_102',
       'astd_zw_001',
       'astd_zw_002',
-      'astd_zw_103',
       'astd_zw_101',
+      'astd_zw_103',
       'astd_lh_002',
     ].map((id, idx) => {
       const found = ships.find((s) => s.id === id)
@@ -892,6 +900,18 @@ export default function App() {
                   </label>
                   <div className="inline-slider">
                     <Slider
+                      idKey="banner-kicker-font"
+                      label="顶部标记字号"
+                      value={settings.bannerKickerFontSize}
+                      min={10}
+                      max={28}
+                      step={1}
+                      displayValue={`${settings.bannerKickerFontSize}px`}
+                      onChange={(value) => update('bannerKickerFontSize', value)}
+                    />
+                  </div>
+                  <div className="inline-slider">
+                    <Slider
                       idKey="banner-right-height"
                       label="右侧窗口高度"
                       value={settings.bannerRightWindowHeight}
@@ -1082,10 +1102,54 @@ export default function App() {
                       onChange={(value) => updateVisual('titleFontSize', value, atlasLayout)}
                     />
                   </div>
+                  {isShipAtlas && (
+                    <>
+                      <div className="field-grid field-grid--compact">
+                        <label>
+                          主力舰分隔标题
+                          <input
+                            value={activePageText.sectionCapitalTitle}
+                            onChange={(e) =>
+                              updatePageText(atlasLayout, 'sectionCapitalTitle', e.target.value)
+                            }
+                          />
+                        </label>
+                        <label>
+                          巡洋舰分隔标题
+                          <input
+                            value={activePageText.sectionCruiserTitle}
+                            onChange={(e) =>
+                              updatePageText(atlasLayout, 'sectionCruiserTitle', e.target.value)
+                            }
+                          />
+                        </label>
+                      </div>
+                      <div className="field-grid field-grid--compact">
+                        <label>
+                          驱逐舰分隔标题
+                          <input
+                            value={activePageText.sectionDestroyerTitle}
+                            onChange={(e) =>
+                              updatePageText(atlasLayout, 'sectionDestroyerTitle', e.target.value)
+                            }
+                          />
+                        </label>
+                        <label>
+                          护卫舰分隔标题
+                          <input
+                            value={activePageText.sectionFrigateTitle}
+                            onChange={(e) =>
+                              updatePageText(atlasLayout, 'sectionFrigateTitle', e.target.value)
+                            }
+                          />
+                        </label>
+                      </div>
+                    </>
+                  )}
                   {(atlasLayout === 'atlasLens' || atlasLayout === 'atlasWeapons') && (
                     <div className="field-grid field-grid--compact">
                       <label>
-                        分栏一角标
+                        {atlasLayout === 'atlasLens' ? '战机联队角标' : '分栏一角标'}
                         <input
                           value={activePageText.sectionPrimaryTag}
                           onChange={(e) =>
@@ -1094,7 +1158,7 @@ export default function App() {
                         />
                       </label>
                       <label>
-                        分栏一标题
+                        {atlasLayout === 'atlasLens' ? '战机联队标题' : '分栏一标题'}
                         <input
                           value={activePageText.sectionPrimaryTitle}
                           onChange={(e) =>

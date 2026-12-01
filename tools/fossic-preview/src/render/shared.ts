@@ -32,6 +32,7 @@ export interface PosterSettings {
   bannerTitle: string
   bannerSide: string
   bannerKicker: string
+  bannerKickerFontSize: number
   bannerSideFontSize: number
   bannerRightWindowHeight: number
   bannerDuration: number
@@ -52,10 +53,29 @@ export interface LayoutSpec {
 }
 
 export const layoutSpecs: Record<PosterLayout, LayoutSpec> = {
-  atlasArc: { width: 1920, height: 2320 },
-  atlasLens: { width: 1920, height: 2320 },
+  atlasArc: { width: 1920, height: 2520 },
+  atlasLens: { width: 1920, height: 2944 },
   atlasWeapons: { width: 1920, height: 1840 },
   banner: { width: 1920, height: 270 },
+}
+
+export const backgroundAssetPaths: Record<PosterLayout, string> = {
+  atlasArc: '/assets/backgrounds/arc-nebula.png',
+  atlasLens: '/assets/backgrounds/lens-nebula.png',
+  atlasWeapons: '/assets/backgrounds/singularity-nebula.png',
+  banner: '/assets/backgrounds/singularity-nebula.png',
+}
+
+export interface BackdropCoreFocus {
+  rx: number
+  ry: number
+}
+
+export const backdropCoreFocuses: Record<PosterLayout, BackdropCoreFocus> = {
+  atlasArc: { rx: 0.395, ry: 0.14 },
+  atlasLens: { rx: 0.495, ry: 0.165 },
+  atlasWeapons: { rx: 0.533, ry: 0.183 },
+  banner: { rx: 0.533, ry: 0.183 },
 }
 
 export function scaledLayoutSize(layout: PosterLayout, scale: number): LayoutSpec {
@@ -438,7 +458,7 @@ export function getBlueprintCanvas(
   return outCanvas
 }
 
-/** 按当前版式独立透明度绘制奇点星云暗色背景与双层分度外框 */
+/** 按当前版式独立透明度与专属星空背景绘制暗色背景与双层分度外框 */
 export function drawDarkNebulaBackdrop(
   ctx: CanvasRenderingContext2D,
   assets: ImageAssets,
@@ -446,12 +466,14 @@ export function drawDarkNebulaBackdrop(
   width: number,
   height: number,
   frameAccent: string,
+  layout: PosterLayout = 'atlasWeapons',
 ): void {
   ctx.fillStyle = colors.obsidian
   ctx.fillRect(0, 0, width, height)
 
   const bgAlpha = Math.max(0, Math.min(1, visual.backgroundOpacity / 100))
-  const nebula = assets.get('/assets/backgrounds/singularity-nebula.png')
+  const nebula = assets.get(backgroundAssetPaths[layout])
+  const coreFocus = backdropCoreFocuses[layout]
   if (nebula && bgAlpha > 0) {
     const zoom = Math.max(0.4, (visual.bgScale || 100) / 100)
     const offX = visual.bgOffsetX || 0
@@ -461,19 +483,20 @@ export function drawDarkNebulaBackdrop(
     const drawW = nebula.naturalWidth * scale
     const drawH = nebula.naturalHeight * scale
     const drawX = (width - drawW) * 0.5 + offX
-    const drawY = (height - drawH) * 0.22 + offY
+    const alignY = layout === 'atlasWeapons' ? 0.22 : 0.1
+    const drawY = (height - drawH) * alignY + offY
 
     ctx.save()
     ctx.globalAlpha = bgAlpha
     ctx.drawImage(nebula, drawX, drawY, drawW, drawH)
     ctx.restore()
 
-    const coreX = drawX + drawW * 0.533
-    const coreY = drawY + drawH * 0.183
+    const coreX = drawX + drawW * coreFocus.rx
+    const coreY = drawY + drawH * coreFocus.ry
     const coreR = 420 * zoom
     const coreSoftener = ctx.createRadialGradient(coreX, coreY, 20 * zoom, coreX, coreY, coreR)
-    coreSoftener.addColorStop(0, `rgba(5, 7, 14, ${0.42 * bgAlpha})`)
-    coreSoftener.addColorStop(0.65, `rgba(5, 7, 14, ${0.14 * bgAlpha})`)
+    coreSoftener.addColorStop(0, `rgba(5, 7, 14, ${0.36 * bgAlpha})`)
+    coreSoftener.addColorStop(0.65, `rgba(5, 7, 14, ${0.12 * bgAlpha})`)
     coreSoftener.addColorStop(1, 'rgba(5, 7, 14, 0)')
     ctx.fillStyle = coreSoftener
     ctx.fillRect(0, 0, width, height)
@@ -484,9 +507,7 @@ export function drawDarkNebulaBackdrop(
     ctx.strokeStyle = frameAccent
     ctx.globalAlpha = 0.12
     ctx.lineWidth = 2
-    for (let i = 0; i < 7; i += 1) {
-      const yBase = 340 + i * 260
-      if (yBase >= height - 60) break
+    for (let yBase = 340, i = 0; yBase < height - 60; yBase += 260, i += 1) {
       ctx.beginPath()
       ctx.moveTo(42, yBase)
       ctx.bezierCurveTo(

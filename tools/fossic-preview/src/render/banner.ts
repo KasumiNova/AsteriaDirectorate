@@ -1,4 +1,5 @@
 import {
+  backgroundAssetPaths,
   chamferPath,
   colors,
   drawAsteriaStar,
@@ -18,6 +19,7 @@ const height = layoutSpecs.banner.height
 export const BANNER_DEFAULT_DURATION_SECONDS = 4
 export const BANNER_DEFAULT_FRAME_RATE = 15
 export const BANNER_DEFAULT_RIGHT_WINDOW_HEIGHT = 180
+export const BANNER_DEFAULT_KICKER_FONT_SIZE = 14
 
 let cachedBannerNebulaSource: HTMLImageElement | null = null
 let cachedBannerNebulaKey = ''
@@ -393,7 +395,7 @@ export function drawBanner(
   ctx.fillRect(0, 0, width, height)
 
   const bgAlpha = Math.max(0, Math.min(1, visual.backgroundOpacity / 100))
-  const nebula = assets.get('/assets/backgrounds/singularity-nebula.png')
+  const nebula = assets.get(backgroundAssetPaths.banner)
   if (nebula && bgAlpha > 0) {
     const bhBackdrop = getBannerBlackHoleBackdrop(
       nebula,
@@ -472,15 +474,29 @@ export function drawBanner(
   const barMaxH = 18
 
   if (kickerRaw) {
-    const pillH = 26
+    const reqKickerSize = Math.max(
+      10,
+      Math.min(28, settings.bannerKickerFontSize || BANNER_DEFAULT_KICKER_FONT_SIZE),
+    )
+    const baseTracking = Math.max(1.2, reqKickerSize * 0.17)
+    const padX = Math.max(12, Math.round(reqKickerSize * 0.95))
+    const maxPillW = 636
     const pillY = contentTop
-    const kickerFit = fitTrackedFontSize(ctx, kickerRaw, 14, 604, 2.4, 11)
+    const kickerFit = fitTrackedFontSize(
+      ctx,
+      kickerRaw,
+      reqKickerSize,
+      maxPillW - padX * 2,
+      baseTracking,
+      10,
+    )
     setFont(ctx, kickerFit.size)
     const kBox = measureVerticalBox(ctx, kickerRaw, kickerFit.size)
+    const pillH = Math.max(24, Math.min(54, Math.round(kickerFit.size * 1.85)))
     const kickerTextW =
       ctx.measureText(kickerRaw).width +
       Math.max(0, Array.from(kickerRaw).length - 1) * kickerFit.tracking
-    const pillW = Math.min(636, kickerTextW + 28)
+    const pillW = Math.min(maxPillW, kickerTextW + padX * 2)
 
     ctx.fillStyle = 'rgba(20, 56, 104, 0.85)'
     chamferPath(ctx, contentX, pillY, pillW, pillH, [6, 6, 6, 6])
@@ -494,17 +510,18 @@ export function drawBanner(
     drawTrackedText(
       ctx,
       kickerRaw,
-      contentX + 14,
+      contentX + padX,
       pillY + (pillH - kBox.height) * 0.5 + kBox.ascent,
       kickerFit.tracking,
     )
 
     const barY = contentBottom - barMaxH
     const pillBottom = pillY + pillH
-    const fittedTitle = fitRegularText(ctx, titleText, 74, 624, 26)
+    const titleMidSpan = barY - pillBottom
+    const maxTitleForSpan = Math.min(74, Math.max(26, (titleMidSpan - 12) * 0.88))
+    const fittedTitle = fitRegularText(ctx, titleText, maxTitleForSpan, 624, 24)
     setFont(ctx, fittedTitle)
     const tBox = measureVerticalBox(ctx, titleText, fittedTitle)
-    const titleMidSpan = barY - pillBottom
     const titleBaseline = pillBottom + (titleMidSpan - tBox.height) * 0.5 + tBox.ascent
 
     ctx.fillStyle = colors.paper
