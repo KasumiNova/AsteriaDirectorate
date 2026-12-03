@@ -3,6 +3,7 @@ package cn.kasuminova.astd.combat.hullmods
 import cn.kasuminova.astd.combat.hullmods.arc.ASTDAdvancedEnergyIntegrationHullMod
 import cn.kasuminova.astd.combat.hullmods.arc.ASTDArcProductionShipIds
 import cn.kasuminova.astd.combat.hullmods.base.ASTDSingularityStabilizerHullMod
+import cn.kasuminova.astd.combat.hullmods.crystal.CrystalShipIds
 import cn.kasuminova.astd.combat.hullmods.lens.AdvancedEcmNetworkTuning
 import com.fs.starfarer.api.impl.campaign.ids.HullMods
 
@@ -52,6 +53,16 @@ object HullmodIncompatibility {
         AdvancedEcmNetworkTuning.HULLMOD_ID to setOf(
             HullMods.ECM,
             HullMods.ECCM,
+        ),
+        CrystalShipIds.HULLMOD_HETERO_PLATING to setOf(
+            HullMods.FRONT_SHIELD_CONVERSION,
+            HullMods.OMNI_SHIELD_CONVERSION,
+            HullMods.EXTENDED_SHIELDS,
+            HullMods.HARDENED_SHIELDS,
+            HullMods.STABILIZEDSHIELDEMITTER,
+            HullMods.ACCELERATED_SHIELDS,
+            HullMods.SHIELD_SHUNT,
+            HullMods.MAKESHIFT_GENERATOR,
         ),
     ) + TARGETING_FAMILY.associateWith { TARGETING_FAMILY - it }
 

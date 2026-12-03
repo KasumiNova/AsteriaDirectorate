@@ -1,0 +1,31 @@
+{
+    "id": "astd_hy_rift_ice_lance",
+    "specClass": "projectile",
+    "type": "BALLISTIC",
+    "size": "LARGE",
+    "displayArcRadius": 1200,
+    "turretSprite": "graphics/weapons/astd_hy_rift_ice_lance_base.png",
+    "turretGlowSprite": "graphics/weapons/astd_hy_rift_ice_lance_glow.png",
+    "hardpointSprite": "graphics/weapons/astd_hy_rift_ice_lance_hp.png",
+    "hardpointGlowSprite": "graphics/weapons/astd_hy_rift_ice_lance_hp_glow.png",
+    "visualRecoil": 5.0,
+    "turretOffsets": [30.0, 0.0],
+    "turretAngleOffsets": [0],
+    "hardpointOffsets": [39.0, 0.0],
+    "hardpointAngleOffsets": [0],
+    "barrelMode": "LINKED",
+    "animationType": "GLOW_AND_FLASH",
+    "glowColor": [115, 228, 255, 255],
+    "muzzleFlashSpec": {
+        "length": 68.0,
+        "spread": 12.0,
+        "particleSizeMin": 14.0,
+        "particleSizeRange": 16.0,
+        "particleDuration": 0.26,
+        "particleCount": 20,
+        "particleColor": [180, 238, 255, 220]
+    },
+    "projectileSpecId": "astd_hy_rift_ice_lance_shot",
+    "everyFrameEffect": "cn.kasuminova.astd.combat.effect.crystal.CrystalRiftIceLanceWeaponEffect",
+    "fireSoundTwo": "tachyon_lance_fire"
+}

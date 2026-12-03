@@ -1,0 +1,31 @@
+{
+    "id": "astd_hy_negentropy_blast",
+    "specClass": "projectile",
+    "type": "ENERGY",
+    "size": "LARGE",
+    "displayArcRadius": 1200,
+    "turretSprite": "graphics/weapons/astd_hy_negentropy_blast_base.png",
+    "turretGlowSprite": "graphics/weapons/astd_hy_negentropy_blast_glow.png",
+    "hardpointSprite": "graphics/weapons/astd_hy_negentropy_blast_hp.png",
+    "hardpointGlowSprite": "graphics/weapons/astd_hy_negentropy_blast_hp_glow.png",
+    "visualRecoil": 4.0,
+    "turretOffsets": [24.0, 0.0],
+    "turretAngleOffsets": [0],
+    "hardpointOffsets": [36.5, 0.0],
+    "hardpointAngleOffsets": [0],
+    "barrelMode": "LINKED",
+    "animationType": "GLOW_AND_FLASH",
+    "glowColor": [155, 115, 255, 255],
+    "muzzleFlashSpec": {
+        "length": 55.0,
+        "spread": 18.0,
+        "particleSizeMin": 12.0,
+        "particleSizeRange": 14.0,
+        "particleDuration": 0.24,
+        "particleCount": 16,
+        "particleColor": [175, 155, 255, 215]
+    },
+    "projectileSpecId": "astd_hy_negentropy_blast_shot",
+    "everyFrameEffect": "cn.kasuminova.astd.combat.effect.crystal.CrystalNegentropyBlastWeaponEffect",
+    "fireSoundTwo": "astd_positron_shockwave_fire"
+}

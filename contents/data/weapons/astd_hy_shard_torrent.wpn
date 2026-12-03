@@ -1,0 +1,31 @@
+{
+    "id": "astd_hy_shard_torrent",
+    "specClass": "projectile",
+    "type": "BALLISTIC",
+    "size": "MEDIUM",
+    "displayArcRadius": 1000,
+    "turretSprite": "graphics/weapons/astd_hy_shard_torrent_base.png",
+    "turretGlowSprite": "graphics/weapons/astd_hy_shard_torrent_glow.png",
+    "hardpointSprite": "graphics/weapons/astd_hy_shard_torrent_base.png",
+    "hardpointGlowSprite": "graphics/weapons/astd_hy_shard_torrent_glow.png",
+    "visualRecoil": 2.5,
+    "turretOffsets": [17.0, 0.0],
+    "turretAngleOffsets": [0],
+    "hardpointOffsets": [28.0, 0.0],
+    "hardpointAngleOffsets": [0],
+    "barrelMode": "LINKED",
+    "animationType": "GLOW_AND_FLASH",
+    "glowColor": [115, 228, 255, 255],
+    "muzzleFlashSpec": {
+        "length": 28.0,
+        "spread": 14.0,
+        "particleSizeMin": 7.0,
+        "particleSizeRange": 9.0,
+        "particleDuration": 0.16,
+        "particleCount": 10,
+        "particleColor": [115, 228, 255, 210]
+    },
+    "projectileSpecId": "astd_hy_shard_torrent_shot",
+    "everyFrameEffect": "cn.kasuminova.astd.combat.effect.crystal.CrystalShardTorrentWeaponEffect",
+    "fireSoundTwo": "astd_charge_needle_fire"
+}

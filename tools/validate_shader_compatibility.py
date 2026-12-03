@@ -101,6 +101,70 @@ FRAGMENT_SPECS = (
         constant="FRAGMENT_SHADER_SOURCE",
         stage="frag",
     ),
+    ShaderSpec(
+        slug="crystal_fracture_wave",
+        display_name="CrystalFractureWaveShader",
+        path=REPO_ROOT
+        / "modules/internal/astd-render/src/main/kotlin/cn/kasuminova/astd/renderer/shader/crystal/CrystalShaders.kt",
+        constant="FRAGMENT_FRACTURE_WAVE",
+        stage="frag",
+    ),
+    ShaderSpec(
+        slug="crystal_collapse_field_base",
+        display_name="NegentropyCollapseFieldShader.BASE",
+        path=REPO_ROOT
+        / "modules/internal/astd-render/src/main/kotlin/cn/kasuminova/astd/renderer/shader/crystal/CrystalShaders.kt",
+        constant="FRAGMENT_COLLAPSE_FIELD_BASE",
+        stage="frag",
+    ),
+    ShaderSpec(
+        slug="crystal_collapse_field_prism",
+        display_name="NegentropyCollapseFieldShader.PRISM",
+        path=REPO_ROOT
+        / "modules/internal/astd-render/src/main/kotlin/cn/kasuminova/astd/renderer/shader/crystal/CrystalShaders.kt",
+        constant="FRAGMENT_COLLAPSE_FIELD_PRISM",
+        stage="frag",
+    ),
+    ShaderSpec(
+        slug="crystal_prism_reticle",
+        display_name="PrismFocusReticleShader",
+        path=REPO_ROOT
+        / "modules/internal/astd-render/src/main/kotlin/cn/kasuminova/astd/renderer/shader/crystal/CrystalShaders.kt",
+        constant="FRAGMENT_PRISM_RETICLE",
+        stage="frag",
+    ),
+    ShaderSpec(
+        slug="crystal_ship_veins",
+        display_name="CrystalShipShaders.VEINS",
+        path=REPO_ROOT
+        / "modules/internal/astd-render/src/main/kotlin/cn/kasuminova/astd/renderer/shader/crystal/CrystalShipShaders.kt",
+        constant="FRAGMENT_CRYSTAL_VEINS",
+        stage="frag",
+    ),
+    ShaderSpec(
+        slug="crystal_ship_tips",
+        display_name="CrystalShipShaders.TIPS",
+        path=REPO_ROOT
+        / "modules/internal/astd-render/src/main/kotlin/cn/kasuminova/astd/renderer/shader/crystal/CrystalShipShaders.kt",
+        constant="FRAGMENT_CRYSTAL_TIPS",
+        stage="frag",
+    ),
+    ShaderSpec(
+        slug="crystal_hex_plating",
+        display_name="CrystalShipShaders.HEX_PLATING",
+        path=REPO_ROOT
+        / "modules/internal/astd-render/src/main/kotlin/cn/kasuminova/astd/renderer/shader/crystal/CrystalShipShaders.kt",
+        constant="FRAGMENT_CRYSTAL_HEX_PLATING",
+        stage="frag",
+    ),
+    ShaderSpec(
+        slug="crystal_plating_bar",
+        display_name="CrystalShipShaders.PLATING_BAR",
+        path=REPO_ROOT
+        / "modules/internal/astd-render/src/main/kotlin/cn/kasuminova/astd/renderer/shader/crystal/CrystalShipShaders.kt",
+        constant="FRAGMENT_CRYSTAL_PLATING_BAR",
+        stage="frag",
+    ),
 )
 
 
@@ -262,7 +326,17 @@ def run_gles_validator(
         image = image.convert("RGBA")
         texture_path.write_bytes(image.tobytes())
         width, height = image.size
-    command = [str(binary), "--vertex", str(vertex), "--texture", str(texture_path), str(width), str(height)]
+    aux_texture_path = binary.parent / "crystal-plating-pack.rgba"
+    with Image.open(REPO_ROOT / "contents/graphics/fx/astd_crystal_plating_pack.png") as aux_image:
+        aux_image = aux_image.convert("RGBA")
+        aux_texture_path.write_bytes(aux_image.tobytes())
+        aux_width, aux_height = aux_image.size
+    command = [
+        str(binary),
+        "--vertex", str(vertex),
+        "--texture", str(texture_path), str(width), str(height),
+        "--aux-texture", str(aux_texture_path), str(aux_width), str(aux_height),
+    ]
     for spec, path in fragments:
         command += ["--program", f"{spec.slug}={path}"]
     environment = os.environ.copy()

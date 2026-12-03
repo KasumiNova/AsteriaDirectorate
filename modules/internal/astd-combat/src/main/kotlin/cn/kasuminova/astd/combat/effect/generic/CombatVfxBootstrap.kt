@@ -1,6 +1,7 @@
 package cn.kasuminova.astd.combat.effect.generic
 
 import cn.kasuminova.astd.renderer.boxutil.BoxUtilCombatVfx
+import cn.kasuminova.astd.renderer.crystal.CrystalShipRenderer
 import cn.kasuminova.astd.renderer.effect.system.ASTDAfterimageEffect
 import cn.kasuminova.astd.renderer.effect.system.ASTDEngineShardSprayEffect
 import cn.kasuminova.astd.renderer.effect.system.ASTDVectorThrustEngineManager
@@ -68,6 +69,12 @@ internal object CombatVfxBootstrap {
             Xc002GhostWingsEffect.ensureInstalled(engine)
         } catch (ex: Throwable) {
             log.warn("[ASTD] Xc002GhostWingsEffect.ensureInstalled failed", ex)
+        }
+
+        try {
+            CrystalShipRenderer.ensureInstalled(engine)
+        } catch (ex: Throwable) {
+            log.warn("[ASTD] CrystalShipRenderer.ensureInstalled failed", ex)
         }
     }
 }

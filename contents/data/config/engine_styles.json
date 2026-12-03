@@ -27,4 +27,17 @@
 		"contrailCampaignColor":[150,60,230,70],
 		"type":"GLOW"
 	},
+
+	"ASTD_CRYSTAL":{
+		"engineColor":[135,232,255,255],
+		"engineCampaignColor":[115,228,255,255],
+		"contrailParticleSizeMult":4,
+		"contrailParticleDuration":1.8,
+		"contrailParticleFinalSizeMult":2.6,
+		"contrailMaxSpeedMult":0.45,
+		"contrailAngularVelocityMult":0.2,
+		"contrailColor":[115,228,255,34],
+		"contrailCampaignColor":[125,215,255,75],
+		"type":"GLOW"
+	},
 }

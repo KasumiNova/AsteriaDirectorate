@@ -1,0 +1,60 @@
+package cn.kasuminova.astd.sscsv.entries.catalog.shipsystems.crystal
+
+import cn.kasuminova.astd.sscsv.entries.ShipSystemWithSystemFileEntry
+import cn.kasuminova.astd.sscsv.entries.catalog.shipsystems.systemName
+
+object Sys_astd_crystal_lattice_shift : ShipSystemWithSystemFileEntry() {
+    override val id: String = "astd_crystal_lattice_shift"
+    override val name: String = systemName(id)
+
+    override val systemType: String = "STAT_MOD"
+    override val aiType: String = "CUSTOM"
+    override val aiScript: String =
+        "cn.kasuminova.astd.combat.shipsystems.crystal.CrystalLatticeShiftAI"
+    override val statsScript: String =
+        "cn.kasuminova.astd.combat.shipsystems.crystal.CrystalLatticeShiftStats"
+
+    override val toggle: Boolean = true
+    override val isPhaseCloak: Boolean = false
+    override val chargeUp: Double = 0.8
+    override val active: Double? = null
+    override val down: Double = 0.8
+    override val cooldown: Double = 1.0
+
+    override val tags: String = "defensive"
+    override val icon: String = "graphics/icons/hullsys/astd_hy_lattice_shift.png"
+    override val useSound: String = "system_entropy"
+    override val deactivateSound: String = "system_damper_off"
+
+    override val extraSystemRawFields: Map<String, String> = linkedMapOf(
+        "runScriptWhilePaused" to "true",
+        "runScriptWhileIdle" to "true",
+        "canNotCauseOverload" to "true",
+    )
+}
+
+object Sys_astd_crystal_negentropy_gaze : ShipSystemWithSystemFileEntry() {
+    override val id: String = "astd_crystal_negentropy_gaze"
+    override val name: String = systemName(id)
+
+    override val systemType: String = "STAT_MOD"
+    override val aiType: String = "CUSTOM"
+    override val aiScript: String =
+        "cn.kasuminova.astd.combat.shipsystems.crystal.CrystalNegentropyGazeAI"
+    override val statsScript: String =
+        "cn.kasuminova.astd.combat.shipsystems.crystal.CrystalNegentropyGazeStats"
+
+    override val chargeUp: Double = 1.0
+    override val active: Double = 11.0
+    override val down: Double = 1.0
+    override val cooldown: Double = 15.0
+
+    override val icon: String = "graphics/icons/hullsys/astd_hy_negentropy_gaze.png"
+    override val useSound: String = "system_temporalshell"
+    override val loopSound: String = "system_temporalshell_loop"
+    override val deactivateSound: String = "system_temporalshell_off"
+
+    override val extraSystemRawFields: Map<String, String> = linkedMapOf(
+        "canUseWhileRightClickSystemOn" to "true",
+    )
+}

@@ -13,6 +13,7 @@ import cn.kasuminova.astd.combat.hullmods.base.ASTDDualModeConfigKt;
 import cn.kasuminova.astd.combat.hullmods.base.ASTDDualModeMirror;
 import cn.kasuminova.astd.combat.hullmods.base.ASTDDualModeMirrorScript;
 import cn.kasuminova.astd.combat.hullmods.base.ASTDDualModeRefitListener;
+import cn.kasuminova.astd.combat.effect.crystal.CrystalStatusAccess;
 import cn.kasuminova.astd.impl.buff.BuffInstall;
 import cn.kasuminova.astd.impl.difficulty.DifficultySettingsRegistrar;
 import cn.kasuminova.astd.impl.difficulty.LunaLibSupport;
@@ -73,6 +74,7 @@ public final class AsteriaDirectoratePlugin extends BaseModPlugin {
         GravityPhaseVisualEffect.INSTANCE.preloadTextures();
         Xc002GhostWingsEffect.INSTANCE.preloadTextures();
         GravTimeflowLinkVfx.preloadTextures();
+        CrystalStatusAccess.INSTANCE.preloadTextures();
         StandardCores.INSTANCE.preloadPortraits();
         SicIntegration.INSTANCE.onApplicationLoad();
     }

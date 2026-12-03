@@ -5,6 +5,7 @@ import cn.kasuminova.astd.impl.render.ASTDColor
 import cn.kasuminova.astd.impl.render.BoxFlareStyle
 import cn.kasuminova.astd.impl.render.ConeImpactVfx
 import cn.kasuminova.astd.impl.render.ConeImpactVfxSpec
+import cn.kasuminova.astd.impl.render.CrystalPalette
 import cn.kasuminova.astd.renderer.projectile.driver.ProjectileVfxSpecs.build
 import cn.kasuminova.astd.renderer.projectile.driver.ProjectileVfxSpecs.has
 import cn.kasuminova.astd.renderer.projectile.driver.ProjectileVfxSpecs.simpleProjectileVfx
@@ -149,6 +150,12 @@ object ProjectileVfxSpecs {
                 }
             }
         },
+        "astd_hy_ice_spike_shot" to { range -> crystalIceSpikeShot(range) },
+        "astd_hy_permafrost_dem_msl" to { range -> crystalPermafrostDemShot(range) },
+        "astd_hy_shard_torrent_shot" to { range -> crystalShardTorrentShot(range) },
+        "astd_hy_negentropy_blast_shot" to { range -> crystalNegentropyBlastShot(range) },
+        "astd_hy_rift_ice_lance_shot" to { range -> crystalRiftIceLanceShot(range) },
+        "astd_hy_entropy_torpedo_shot" to { range -> crystalEntropyTorpedoShot(range) },
     )
 
     private val installed = AtomicBoolean(false)
@@ -457,6 +464,246 @@ object ProjectileVfxSpecs {
         recede = 0f,
         decorTrail = false
     ) {
+    }
+
+    private fun crystalIceSpikeShot(range: Float?): ProjectileVfx = projectileVfx("astd_hy_ice_spike_shot") {
+        fade { out(0.16f); hit(0.10f); expire(0.20f) }
+        bolt {
+            texture(CrystalPalette.TEX_BOLT_SPEAR)
+            color(0xD2EEFFD8)
+            size(46f, 11f)
+        }
+        val bandLen = round5((range ?: 800f) * 0.28f)
+        staticTrail("facet", CrystalPalette.TEX_TRAIL_FACET) {
+            layer(1); width(12f); length(bandLen)
+            colors(0xBEEBFFD8, 0x9B73FF38)
+            tile(round5(bandLen / 2.2f), round5(bandLen / 4.5f))
+            glow(0.55f)
+        }
+        staticTrail("mist", CrystalPalette.TEX_TRAIL_MIST) {
+            layer(2); width(18f); length(round5(bandLen * 1.25f))
+            colors(0x9B73FF88, 0x2A145818)
+            tile(round5(bandLen / 2.0f), round5(bandLen / 6.0f))
+            angularOut()
+            velocityOut(-10f, -10f, 10f, 10f)
+            glow(0.35f)
+        }
+        boxFlare("glint") {
+            style(BoxFlareStyle.SHARP_DISC, facingOffsetDeg = 0f)
+            colors(0xBEEBFFE0, 0x9B73FFA0)
+            size(48f, 5f)
+            glow(0.30f, 4f)
+            offset(-8f)
+        }
+    }
+
+    private fun crystalPermafrostDemShot(range: Float?): ProjectileVfx = projectileVfx("astd_hy_permafrost_dem_msl") {
+        fade { out(0.20f); hit(0.12f); expire(0.24f) }
+        bolt { off() }
+        val bandLen = round5((range ?: 2400f).coerceAtMost(1200f) * 0.40f)
+        staticTrail("mist", CrystalPalette.TEX_TRAIL_MIST) {
+            layer(1); width(22f); length(bandLen)
+            colors(0xE6F8FFA0, 0x2B6E8C14)
+            tile(round5(bandLen / 2.6f), round5(bandLen / 5.5f))
+            recede(0f)
+            angularOut()
+            velocityOut(-12f, -12f, 12f, 12f)
+            glow(0.40f)
+        }
+        staticTrail("core", CrystalPalette.TEX_TRAIL_FACET) {
+            layer(2); width(9f); length(round5(bandLen * 0.75f))
+            colors(0xE6F8FFD8, 0x73E4FF30)
+            tile(round5(bandLen / 2.2f), round5(bandLen / 4.0f))
+            recede(0f)
+            glow(0.60f)
+        }
+    }
+
+    private fun crystalShardTorrentShot(range: Float?): ProjectileVfx = projectileVfx("astd_hy_shard_torrent_shot") {
+        fade { out(0.12f); hit(0.08f); expire(0.16f) }
+        bolt {
+            texture(CrystalPalette.TEX_BOLT_SPEAR)
+            color(0xE6F8FFE2)
+            size(36f, 9f)
+        }
+        val bandLen = round5((range ?: 1000f) * 0.16f)
+        staticTrail("facet", CrystalPalette.TEX_TRAIL_FACET) {
+            layer(1); width(11f); length(bandLen)
+            colors(0x73E4FFD0, 0x2B6E8C22)
+            tile(round5(bandLen / 1.8f), round5(bandLen / 3.8f))
+            glow(0.50f)
+        }
+        staticTrail("mist", CrystalPalette.TEX_TRAIL_MIST) {
+            layer(2); width(15f); length(round5(bandLen * 1.15f))
+            colors(0x9BEBFF78, 0x2B6E8C10)
+            tile(round5(bandLen / 2.0f), round5(bandLen / 5.5f))
+            glow(0.25f)
+        }
+    }
+
+    private fun crystalNegentropyBlastShot(range: Float?): ProjectileVfx = projectileVfx("astd_hy_negentropy_blast_shot") {
+        fade { out(0.22f); hit(0.12f); expire(0.26f) }
+        bolt {
+            texture(CrystalPalette.TEX_BOLT_SPEAR)
+            color(0xBEEBFFDD)
+            size(68f, 22f)
+        }
+        val bandLen = round5((range ?: 1200f) * 0.35f)
+        staticTrail("facet", CrystalPalette.TEX_TRAIL_FACET) {
+            layer(1); width(28f); length(bandLen)
+            colors(0xBEEBFFD8, 0x9B73FF38)
+            tile(round5(bandLen / 2.4f), round5(bandLen / 4.8f))
+            glow(0.60f)
+        }
+        staticTrail("mist", CrystalPalette.TEX_TRAIL_MIST) {
+            layer(2); width(44f); length(round5(bandLen * 1.35f))
+            colors(0x9B73FF95, 0x160C2818)
+            tile(round5(bandLen / 2.2f), round5(bandLen / 6.0f))
+            angularOut()
+            velocityOut(-16f, -16f, 16f, 16f)
+            glow(0.45f)
+        }
+        boxFlare("orbCore") {
+            style(BoxFlareStyle.SMOOTH)
+            colors(0xBEEBFFAA, 0x9B73FF68)
+            size(38f, 38f)
+            glow(0.20f, 4f)
+            offset(-12f)
+        }
+        for (angle in listOf(0f, 60f, 120f)) {
+            boxFlare("hex_$angle") {
+                style(BoxFlareStyle.SHARP_DISC, facingOffsetDeg = angle)
+                colors(0xE8F8FFE8, 0x9B73FFD8)
+                size(104f, 10f)
+                glow(0.55f, 4f)
+                offset(-12f)
+            }
+        }
+        machRing("ring") {
+            cadence(0.08f, 24f)
+            color(0x9B73FFFF, alpha = 0.90f)
+            shape(flatten = 0.55f, growthStart = 0.7f, growthEnd = 2.1f, fadeIn = 0.04f, full = 0.05f, fadeOut = 0.34f)
+            momentum(320f, 540f)
+        }
+        shardWake("wake") {
+            sprite(CrystalPalette.TEX_SHARD_HEX, uniformAspect = true)
+            cadence(0.025f, 2)
+            emission(scatterRadius = 10f, speedMin = 45f, speedMax = 110f, spreadDeg = 18f)
+            shardLength(36f)
+            colors(core = 0xBEEBFFFF, fringe = 0x9B73FFFF)
+            shard(
+                sizeMul = 0.22f, sizeMin = 4f, sizeMax = 9f,
+                spinMin = 120f, spinMax = 380f,
+                alphaLo = 135, alphaHi = 210,
+                timerFullLo = 0.14f, timerFullHi = 0.26f, timerFadeOut = 0.30f,
+            )
+        }
+    }
+
+    private fun crystalRiftIceLanceShot(range: Float?): ProjectileVfx = projectileVfx("astd_hy_rift_ice_lance_shot") {
+        fade { out(0.24f); hit(0.12f); expire(0.28f) }
+        bolt {
+            texture(CrystalPalette.TEX_BOLT_SPEAR)
+            color(0xE6F8FFF2)
+            size(185f, 34f)
+        }
+        val bandLen = round5((range ?: 1200f) * 0.72f)
+        staticTrail("facet_outer", CrystalPalette.TEX_TRAIL_FACET) {
+            layer(1); width(52f); length(bandLen)
+            colors(0x73E4FFD8, 0x2B6E8C28)
+            tile(round5(bandLen / 2.6f), round5(bandLen / 4.6f))
+            recede(0f)
+            glow(0.65f)
+        }
+        staticTrail("facet_core", TEX_SMOOTH) {
+            layer(2); width(22f); length(round5(bandLen * 1.15f))
+            colors(0xE6F8FFF0, 0x73E4FF32)
+            tile(round5(bandLen / 2.4f), round5(bandLen / 4.2f))
+            recede(0f)
+            glow(0.65f)
+        }
+        staticTrail("mist", CrystalPalette.TEX_TRAIL_MIST) {
+            layer(3); width(68f); length(round5(bandLen * 1.35f))
+            colors(0x9CEEFF90, 0x2B6E8C14)
+            tile(round5(bandLen / 2.2f), round5(bandLen / 6.2f))
+            recede(0f)
+            angularOut()
+            velocityOut(-18f, -18f, 18f, 18f)
+            glow(0.40f)
+        }
+        for (angle in listOf(0f, 60f, 120f)) {
+            boxFlare("spear_hex_$angle") {
+                style(BoxFlareStyle.SHARP_DISC, facingOffsetDeg = angle)
+                colors(0xEEFAFFF2, 0x73E4FFE0)
+                size(185f, 12f)
+                glow(0.58f, 4f)
+                offset(-24f)
+            }
+        }
+        boxFlare("spear_glow") {
+            style(BoxFlareStyle.SMOOTH)
+            colors(0xE6F8FF98, 0x73E4FF55)
+            size(44f, 44f)
+            glow(0.18f, 4f)
+            offset(-24f)
+        }
+        machRing("ring") {
+            cadence(0.065f, 34f)
+            color(0x73E4FFFF, alpha = 0.95f)
+            shape(flatten = 0.45f, growthStart = 0.55f, growthEnd = 2.6f, fadeIn = 0.03f, full = 0.04f, fadeOut = 0.36f)
+            momentum(620f, 920f)
+        }
+        shardWake("wake") {
+            sprite(CrystalPalette.TEX_SHARD_HEX, uniformAspect = true)
+            cadence(0.012f, 3)
+            emission(scatterRadius = 12f, speedMin = 95f, speedMax = 185f, spreadDeg = 12f)
+            shardLength(52f)
+            colors(core = 0xE6F8FFFF, fringe = 0x73E4FFFF)
+            shard(
+                sizeMul = 0.24f, sizeMin = 5f, sizeMax = 11f,
+                spinMin = 120f, spinMax = 420f,
+                alphaLo = 140, alphaHi = 220,
+                timerFullLo = 0.16f, timerFullHi = 0.32f, timerFadeOut = 0.34f,
+            )
+        }
+    }
+
+    private fun crystalEntropyTorpedoShot(range: Float?): ProjectileVfx = projectileVfx("astd_hy_entropy_torpedo_shot") {
+        fade { out(0.24f); hit(0.14f); expire(0.28f) }
+        bolt { off() }
+        val bandLen = round5((range ?: 1500f).coerceAtMost(900f) * 0.50f)
+        staticTrail("mist", CrystalPalette.TEX_TRAIL_MIST) {
+            layer(1); width(34f); length(bandLen)
+            colors(0x9B73FFB8, 0x160C281C)
+            tile(round5(bandLen / 2.4f), round5(bandLen / 5.2f))
+            recede(0f)
+            angularOut()
+            velocityOut(-18f, -18f, 18f, 18f)
+            glow(0.45f)
+        }
+        staticTrail("core", CrystalPalette.TEX_TRAIL_FACET) {
+            layer(2); width(12f); length(round5(bandLen * 0.72f))
+            colors(0xBEEBFFE0, 0x9B73FF38)
+            tile(round5(bandLen / 2.2f), round5(bandLen / 4.2f))
+            recede(0f)
+            glow(0.60f)
+        }
+        boxFlare("coreGlow") {
+            style(BoxFlareStyle.SMOOTH)
+            colors(0xBEEBFF98, 0x9B73FF68)
+            size(30f, 30f)
+            glow(0.22f, 4f)
+            offset(-8f)
+        }
+        for (angle in listOf(0f, 60f, 120f)) {
+            boxFlare("coreHex_$angle") {
+                style(BoxFlareStyle.SHARP_DISC, facingOffsetDeg = angle)
+                colors(0xE8F8FFE0, 0x9B73FFC8)
+                size(68f, 8f)
+                glow(0.48f, 4f)
+                offset(-8f)
+            }
+        }
     }
 
     private fun starfallBlue() = ASTDColor(0.55f, 0.78f, 1f, 1f)

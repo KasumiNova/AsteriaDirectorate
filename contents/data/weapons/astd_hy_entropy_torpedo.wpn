@@ -1,0 +1,28 @@
+{
+    "id": "astd_hy_entropy_torpedo",
+    "specClass": "projectile",
+    "type": "MISSILE",
+    "size": "SMALL",
+    "turretSprite": "graphics/textures/BUtil_NONE.png",
+    "hardpointSprite": "graphics/textures/BUtil_NONE.png",
+    "turretOffsets": [8, 0],
+    "turretAngleOffsets": [0],
+    "hardpointOffsets": [8, 0],
+    "hardpointAngleOffsets": [0],
+    "barrelMode": "LINKED",
+    "animationType": "MUZZLE_FLASH",
+    "renderHints": ["RENDER_LOADED_MISSILES"],
+    "muzzleFlashSpec": {
+        "length": 32.0,
+        "spread": 14.0,
+        "particleSizeMin": 8.0,
+        "particleSizeRange": 12.0,
+        "particleDuration": 0.28,
+        "particleCount": 12,
+        "particleColor": [155, 115, 255, 200]
+    },
+    "projectileSpecId": "astd_hy_entropy_torpedo_shot",
+    "everyFrameEffect": "cn.kasuminova.astd.combat.effect.generic.CombatVfxBootstrapEveryFrameEffect",
+    "noImpactSounds": true,
+    "fireSoundTwo": "astd_cuifeng_torpedo_fire"
+}

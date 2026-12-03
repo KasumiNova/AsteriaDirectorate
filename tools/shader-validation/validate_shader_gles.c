@@ -13,7 +13,7 @@
 #endif
 
 #define RENDER_SIZE 64
-#define MAX_PROGRAMS 8
+#define MAX_PROGRAMS 24
 #define UNIFORM_NAME_SIZE 128
 
 typedef struct {
@@ -59,6 +59,20 @@ static const UniformSpec UNIFORM_SPECS[] = {
     {"u_pulse", 1, {0.5f}},
     {"u_domainRadius", 1, {1.0f}},
     {"u_accentColor", 4, {0.35f, 0.72f, 1.0f, 1.0f}},
+    {"u_auxTex", 1, {1.0f}},
+    {"u_uvScale", 2, {1.0f, 1.0f}},
+    {"u_hullSize", 2, {204.0f, 134.0f}},
+    {"u_stance", 4, {0.45f, 0.55f, 1.0f, 0.0f}},
+    {"u_energy", 4, {0.4f, 0.6f, 0.5f, 1.0f}},
+    {"u_plating", 4, {0.85f, 24.0f, 0.35f, 1.0f}},
+    {"u_hit0", 4, {0.45f, 0.50f, 0.32f, 0.9f}},
+    {"u_hit1", 4, {0.50f, 0.50f, 1.0f, 0.0f}},
+    {"u_hit2", 4, {0.50f, 0.50f, 1.0f, 0.0f}},
+    {"u_hit3", 4, {0.50f, 0.50f, 1.0f, 0.0f}},
+    {"u_hit4", 4, {0.50f, 0.50f, 1.0f, 0.0f}},
+    {"u_hit5", 4, {0.50f, 0.50f, 1.0f, 0.0f}},
+    {"u_barState", 4, {0.68f, 0.84f, 0.35f, 0.0f}},
+    {"u_barFx", 4, {0.75f, 0.25f, 0.0f, 1.0f}},
 };
 
 typedef struct {
@@ -352,6 +366,8 @@ int main(int argc, char **argv) {
     const char *vertex_path = NULL;
     const char *texture_path = NULL;
     int texture_width = 0, texture_height = 0;
+    const char *aux_texture_path = NULL;
+    int aux_texture_width = 0, aux_texture_height = 0;
     Program programs[MAX_PROGRAMS];
     int program_count = 0;
     memset(programs, 0, sizeof(programs));
@@ -363,6 +379,10 @@ int main(int argc, char **argv) {
             texture_path = argv[++index];
             texture_width = atoi(argv[++index]);
             texture_height = atoi(argv[++index]);
+        } else if (strcmp(argv[index], "--aux-texture") == 0 && index + 3 < argc) {
+            aux_texture_path = argv[++index];
+            aux_texture_width = atoi(argv[++index]);
+            aux_texture_height = atoi(argv[++index]);
         } else if (strcmp(argv[index], "--program") == 0 && index + 1 < argc) {
             if (program_count >= MAX_PROGRAMS) {
                 fprintf(stderr, "程序数量超过上限 %d\n", MAX_PROGRAMS);
@@ -452,6 +472,35 @@ int main(int argc, char **argv) {
         drain_gl_errors("上传流纹", &target_ok);
     }
 
+    GLuint aux_texture = 0;
+    if (aux_texture_path != NULL) {
+        if (aux_texture_width <= 0 || aux_texture_height <= 0 || aux_texture_width > 4096 || aux_texture_height > 4096) {
+            fprintf(stderr, "辅助纹理尺寸无效\n");
+            return 2;
+        }
+        size_t size = (size_t) aux_texture_width * aux_texture_height * 4;
+        unsigned char *data = malloc(size);
+        FILE *file = fopen(aux_texture_path, "rb");
+        if (data == NULL || file == NULL || fread(data, 1, size, file) != size) {
+            fprintf(stderr, "无法读取辅助 RGBA 纹理：%s\n", aux_texture_path);
+            if (file != NULL) fclose(file);
+            free(data);
+            return 2;
+        }
+        fclose(file);
+        glGenTextures(1, &aux_texture);
+        glActiveTexture(GL_TEXTURE1);
+        glBindTexture(GL_TEXTURE_2D, aux_texture);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, aux_texture_width, aux_texture_height, 0, GL_RGBA, GL_UNSIGNED_BYTE, data);
+        free(data);
+        glActiveTexture(GL_TEXTURE0);
+        drain_gl_errors("上传辅助纹理", &target_ok);
+    }
+
     static const GLfloat vertices[] = {
         -32.0f, -32.0f, 0.0f, 0.0f,
          32.0f, -32.0f, 1.0f, 0.0f,
@@ -531,6 +580,18 @@ int main(int argc, char **argv) {
             }
             drain_gl_errors("uniform 赋值", &program->ok);
 
+            GLuint active_primary_tex = (glGetUniformLocation(gl_program, "u_plating") >= 0 && aux_texture != 0)
+                ? aux_texture : sample_texture;
+            if (active_primary_tex != 0) {
+                glActiveTexture(GL_TEXTURE0);
+                glBindTexture(GL_TEXTURE_2D, active_primary_tex);
+            }
+            if (aux_texture != 0) {
+                glActiveTexture(GL_TEXTURE1);
+                glBindTexture(GL_TEXTURE_2D, aux_texture);
+                glActiveTexture(GL_TEXTURE0);
+            }
+
             glBindBuffer(GL_ARRAY_BUFFER, vertex_buffer);
             glEnableVertexAttribArray(0);
             glEnableVertexAttribArray(1);
@@ -599,7 +660,7 @@ int main(int argc, char **argv) {
                         fprintf(stderr, "  纹理未影响渲染输出\n");
                         program->ok = 0;
                     }
-                    glBindTexture(GL_TEXTURE_2D, sample_texture);
+                    glBindTexture(GL_TEXTURE_2D, active_primary_tex);
                     glDeleteTextures(1, &blank_texture);
                     drain_gl_errors("纹理采样对照", &program->ok);
                 }
@@ -622,6 +683,7 @@ int main(int argc, char **argv) {
     glDeleteFramebuffers(1, &framebuffer);
     glDeleteTextures(1, &color_texture);
     if (sample_texture != 0) glDeleteTextures(1, &sample_texture);
+    if (aux_texture != 0) glDeleteTextures(1, &aux_texture);
 
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
