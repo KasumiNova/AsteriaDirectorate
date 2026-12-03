@@ -24,6 +24,8 @@ class ConeImpactVfxComponent(
     private val flashColor: Color,
     private val distortion: DistortionSpec? = DistortionSpec(),
     private val shardCounts: ShardCountSpec = ShardCountSpec(),
+    private val shardSpritePath: String = "graphics/fx/astd_shard_tri.png",
+    private val uniformShardAspect: Boolean = false,
 ) : RenderEntityImpl(id) {
 
     private val log = Global.getLogger(ConeImpactVfxComponent::class.java)
@@ -57,7 +59,17 @@ class ConeImpactVfxComponent(
         ),
     )
 
-    internal val shardComponent = TriShardComponent("$id/shards", length, coreColor, fringeColor)
+    internal val shardComponent = TriShardComponent(
+        "$id/shards",
+        length,
+        coreColor,
+        fringeColor,
+        TriShardSpec(
+            spritePath = shardSpritePath,
+            skewLo = if (uniformShardAspect) 1f else 0.7f,
+            skewHi = if (uniformShardAspect) 1f else 1.3f,
+        ),
+    )
 
     internal val arcComponent = ConeArcComponent("$id/arcs", origin, facingDeg, halfAngleDeg, length, fringeColor)
 

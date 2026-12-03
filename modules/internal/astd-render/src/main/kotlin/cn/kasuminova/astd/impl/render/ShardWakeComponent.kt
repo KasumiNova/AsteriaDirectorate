@@ -19,9 +19,12 @@ class ShardWakeComponent(
         spec.fringeColor.toAwt(),
         TriShardSpec(
             batchCount = 1,
+            spritePath = spec.spritePath,
             sizeMul = spec.sizeMul,
             sizeMin = spec.sizeMin,
             sizeMax = spec.sizeMax,
+            skewLo = if (spec.uniformAspect) 1f else 0.7f,
+            skewHi = if (spec.uniformAspect) 1f else 1.3f,
             spinMin = spec.spinMin,
             spinMax = spec.spinMax,
             alphaLo = spec.alphaLo,
@@ -48,7 +51,7 @@ class ShardWakeComponent(
     }
 
     override fun advanceSelf(ctx: RenderContext, amount: Float) {
-        if (ctx.frame.phase != RenderPhase.Active) return
+        if (ctx.frame.phase != RenderPhase.Active || ctx.frame.intensity < 0.95f) return
         accumulator += amount
         if (accumulator < spec.interval) return
         accumulator = 0f

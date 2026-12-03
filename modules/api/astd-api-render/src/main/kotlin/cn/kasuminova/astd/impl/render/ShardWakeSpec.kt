@@ -1,7 +1,7 @@
 package cn.kasuminova.astd.impl.render
 
 /**
- * 弹体活动期间周期性发射的三角碎片参数。弹体停止活动后停止生成，已生成的碎片继续播放至寿命结束。
+ * 弹体活动期间周期性发射的尾流碎片参数（默认三角形，可切换自定义贴图）。弹体停止活动后停止生成，已生成的碎片继续播放至寿命结束。
  */
 data class ShardWakeSpec(
     /** 发射节拍（秒）：每满一拍喷 [perTick] 颗。 */
@@ -34,4 +34,8 @@ data class ShardWakeSpec(
     val timerFullLo: Float = 0.15f,
     val timerFullHi: Float = 0.3f,
     val timerFadeOut: Float = 0.3f,
+    /** 碎片精灵贴图路径（默认三角碎片；寒曜系可切为正六边形晶粒）。 */
+    val spritePath: String = "graphics/fx/astd_shard_tri.png",
+    /** 是否锁定等比宽高（正多边形碎片不拉伸变形）。 */
+    val uniformAspect: Boolean = false,
 )

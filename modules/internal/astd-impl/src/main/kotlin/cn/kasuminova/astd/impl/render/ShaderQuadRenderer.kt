@@ -7,13 +7,68 @@ import org.lwjgl.opengl.GL15
 import org.lwjgl.opengl.GL20
 import java.nio.ByteOrder
 
+import kotlin.math.cos
+import kotlin.math.sin
+
 class ShaderQuadRenderer {
     private val vertices = BufferUtils.createFloatBuffer(VERTEX_FLOAT_COUNT)
+    private val vertexScratch = FloatArray(VERTEX_FLOAT_COUNT)
     private val attributeState = BufferUtils.createIntBuffer(16)
+    private val pointerScratch = BufferUtils.createByteBuffer(16).order(ByteOrder.nativeOrder())
     private var vboId = 0
 
     fun draw(x: Float, y: Float, width: Float, height: Float) {
         require(width.isFinite() && height.isFinite()) { "Quad extent must be finite" }
+        vertexScratch[0] = x; vertexScratch[1] = y; vertexScratch[2] = 0f; vertexScratch[3] = 0f
+        vertexScratch[4] = x + width; vertexScratch[5] = y; vertexScratch[6] = 1f; vertexScratch[7] = 0f
+        vertexScratch[8] = x; vertexScratch[9] = y + height; vertexScratch[10] = 0f; vertexScratch[11] = 1f
+        vertexScratch[12] = x + width; vertexScratch[13] = y + height; vertexScratch[14] = 1f; vertexScratch[15] = 1f
+        drawScratchBuffer()
+    }
+
+    fun drawOriented(
+        centerX: Float,
+        centerY: Float,
+        halfWidth: Float,
+        halfHeight: Float,
+        angleDeg: Float,
+        uEnd: Float = 1f,
+        vEnd: Float = 1f,
+    ) {
+        require(halfWidth.isFinite() && halfHeight.isFinite() && angleDeg.isFinite()) {
+            "Oriented quad parameters must be finite"
+        }
+        val rad = Math.toRadians(angleDeg.toDouble())
+        val c = cos(rad).toFloat()
+        val s = sin(rad).toFloat()
+        val rxX = halfWidth * c
+        val rxY = halfWidth * s
+        val uyX = -halfHeight * s
+        val uyY = halfHeight * c
+
+        vertexScratch[0] = centerX - rxX - uyX
+        vertexScratch[1] = centerY - rxY - uyY
+        vertexScratch[2] = 0f
+        vertexScratch[3] = 0f
+
+        vertexScratch[4] = centerX + rxX - uyX
+        vertexScratch[5] = centerY + rxY - uyY
+        vertexScratch[6] = uEnd
+        vertexScratch[7] = 0f
+
+        vertexScratch[8] = centerX - rxX + uyX
+        vertexScratch[9] = centerY - rxY + uyY
+        vertexScratch[10] = 0f
+        vertexScratch[11] = vEnd
+
+        vertexScratch[12] = centerX + rxX + uyX
+        vertexScratch[13] = centerY + rxY + uyY
+        vertexScratch[14] = uEnd
+        vertexScratch[15] = vEnd
+        drawScratchBuffer()
+    }
+
+    private fun drawScratchBuffer() {
         if (vboId == 0) {
             vboId = GL15.glGenBuffers()
             check(vboId != 0) { "Failed to create shader quad VBO" }
@@ -24,7 +79,7 @@ class ShaderQuadRenderer {
         val previousUv = readAttribute(ShaderCompatibility.UV_ATTRIBUTE)
         try {
             vertices.clear()
-            vertices.put(quadVertices(x, y, width, height))
+            vertices.put(vertexScratch)
             vertices.flip()
             GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, vboId)
             GL15.glBufferData(GL15.GL_ARRAY_BUFFER, vertices, GL15.GL_STREAM_DRAW)
@@ -48,10 +103,10 @@ class ShaderQuadRenderer {
     }
 
     private fun readAttribute(index: Int): AttributeState {
-        val pointer = BufferUtils.createByteBuffer(16).order(ByteOrder.nativeOrder())
-        GL20.glGetVertexAttribPointer(index, GL20.GL_VERTEX_ATTRIB_ARRAY_POINTER, pointer)
-        pointer.clear()
-        val offset = if (PointerBuffer.getPointerSize() == 8) pointer.long else pointer.int.toUInt().toLong()
+        pointerScratch.clear()
+        GL20.glGetVertexAttribPointer(index, GL20.GL_VERTEX_ATTRIB_ARRAY_POINTER, pointerScratch)
+        pointerScratch.clear()
+        val offset = if (PointerBuffer.getPointerSize() == 8) pointerScratch.long else pointerScratch.int.toUInt().toLong()
         return AttributeState(
             index = index,
             enabled = attributeValue(index, GL20.GL_VERTEX_ATTRIB_ARRAY_ENABLED) == GL11.GL_TRUE,

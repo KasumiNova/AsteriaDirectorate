@@ -32,7 +32,7 @@ class StaticTrailComponent(
             data,
             projectile,
             CombatEngineLayers.ABOVE_PARTICLES,
-            ASTDProjectileTrailTracker(projectile, spec),
+            ASTDProjectileTrailTracker(engine, projectile, spec),
         )
         if (!added) {
             log.warn("ASTD static trail 注册失败（addStaticTrail 返回 false，系统被关闭或时长非法）：id=$id，本弹体该拖尾层缺失，其余特效层照常")

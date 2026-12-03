@@ -30,6 +30,10 @@ data class ConeImpactVfxSpec(
     val distortion: DistortionSpec? = DistortionSpec(),
 
     val shardCounts: ShardCountSpec = ShardCountSpec(),
+
+    val shardSpritePath: String = "graphics/fx/astd_shard_tri.png",
+
+    val uniformShardAspect: Boolean = false,
 )
 
 data class DistortionSpec(
@@ -78,10 +82,10 @@ object ConeImpactVfx {
             halfAngle = clamped
         }
         if (spec.expandSeconds.isNaN() || spec.expandSeconds <= 0f || spec.expandSeconds > spec.duration) {
-            log.warn("锥面冲击特效 expandSeconds 越界（${spec.expandSeconds}），v2 视觉层未消费该字段，请检查配置")
+            log.warn("锥面冲击特效 expandSeconds 越界（${spec.expandSeconds}），当前视觉实现未消费该字段，请检查配置")
         }
         if (spec.fadeOutSeconds.isNaN() || spec.fadeOutSeconds <= 0f || spec.fadeOutSeconds >= spec.duration) {
-            log.warn("锥面冲击特效 fadeOutSeconds 越界（${spec.fadeOutSeconds}），v2 视觉层未消费该字段，请检查配置")
+            log.warn("锥面冲击特效 fadeOutSeconds 越界（${spec.fadeOutSeconds}），当前视觉实现未消费该字段，请检查配置")
         }
 
         val distortion = spec.distortion?.let { d ->
@@ -118,6 +122,8 @@ object ConeImpactVfx {
             flashColor = spec.flashColor,
             distortion = distortion,
             shardCounts = shardCounts,
+            shardSpritePath = spec.shardSpritePath,
+            uniformShardAspect = spec.uniformShardAspect,
         )
         val host = PointHost(
             hostId = "cone@" + System.identityHashCode(tree),

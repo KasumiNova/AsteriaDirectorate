@@ -147,6 +147,15 @@ object HullmodThemes {
         sectionBackground = Color(32, 16, 58, 120),
         accentColor = Color(130, 80, 220),
     )
+
+    /** 寒曜晶群冰晶青（寒曜构造体通用及专属内置船插）。 */
+    val CRYSTAL = HullmodTheme(
+        nameColor = Color(135, 232, 255),
+        borderColor = Color(115, 228, 255, 170),
+        headerBackground = Color(16, 44, 68, 195),
+        sectionBackground = Color(12, 32, 52, 135),
+        accentColor = Color(115, 228, 255),
+    )
 }
 
 // ========== 卡片内容块（数据声明） ==========
