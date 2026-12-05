@@ -59,6 +59,93 @@ class CrystalShipMathTest {
         assertEquals(450f, overflowHit.platingConsumed, 1e-3f)
         assertEquals(0.5f, overflowHit.hullPassThroughRatio, 1e-4f)
         assertEquals(500f, overflowHit.absorbedDamage, 1e-3f)
+
+        val armoredBeamHit = CrystalShipMath.resolvePlatingHit(
+            incomingDamage = 20f,
+            damageType = DamageType.ENERGY,
+            incomingEmp = 0f,
+            currentPlating = 2000f,
+            maxPlating = 4000f,
+            baseAbsorbEff = 1.0f,
+            fragAbsorbEff = 0.30f,
+            empAbsorbEff = 0.10f,
+            conversionEff = 0.40f,
+            stanceDamageMult = 1.0f,
+            platingArmorValue = 50f,
+            hitStrength = 500f,
+        )
+        val expectedArmorMult = 500f / (500f + 50f)
+        assertEquals(20f * expectedArmorMult, armoredBeamHit.platingConsumed, 1e-3f)
+        assertEquals(20f * expectedArmorMult * 0.40f, armoredBeamHit.hardFluxAdded, 1e-3f)
+
+        val ventingArmoredHit = CrystalShipMath.resolvePlatingHit(
+            incomingDamage = 1000f,
+            damageType = DamageType.KINETIC,
+            incomingEmp = 0f,
+            currentPlating = 2000f,
+            maxPlating = 4000f,
+            baseAbsorbEff = 1.0f,
+            fragAbsorbEff = 0.30f,
+            empAbsorbEff = 0.10f,
+            conversionEff = 0.40f,
+            stanceDamageMult = 0.80f,
+            platingArmorValue = 40f,
+            hitStrength = 500f,
+            damageTakenMult = 0.67f,
+        )
+        val expectedKineticArmorMult = 500f / (500f + 40f)
+        val expectedConsumed = 1000f * 0.80f * expectedKineticArmorMult * 0.67f
+        assertEquals(expectedConsumed, ventingArmoredHit.platingConsumed, 1e-3f)
+        assertEquals(expectedConsumed * 0.40f, ventingArmoredHit.hardFluxAdded, 1e-3f)
+        assertEquals(0f, ventingArmoredHit.hullPassThroughRatio, 1e-4f)
+    }
+
+    @Test
+    fun `advanceLatticeShiftLock enforces 2s hold per stance and allows overload vent override`() {
+        val state = LatticeShiftLockState()
+
+        val init = CrystalShipMath.advanceLatticeShiftLock(state, LatticeShiftPhase.IDLE, false, 0.05f)
+        assertFalse(init.blockToggle)
+        assertFalse(init.blockActiveVent)
+
+        val entering = CrystalShipMath.advanceLatticeShiftLock(state, LatticeShiftPhase.IN, false, 0.4f)
+        assertTrue(entering.blockToggle)
+        assertTrue(entering.blockActiveVent)
+
+        val activeStart = CrystalShipMath.advanceLatticeShiftLock(state, LatticeShiftPhase.ACTIVE, false, 0.05f)
+        assertTrue(activeStart.blockToggle)
+        assertTrue(activeStart.blockActiveVent)
+        assertEquals(2.0f, activeStart.lockRemaining, 1e-4f)
+
+        val activeMid = CrystalShipMath.advanceLatticeShiftLock(state, LatticeShiftPhase.ACTIVE, false, 1.2f)
+        assertTrue(activeMid.blockToggle)
+        assertTrue(activeMid.blockActiveVent)
+        assertEquals(0.8f, activeMid.lockRemaining, 1e-4f)
+
+        val activeUnlocked = CrystalShipMath.advanceLatticeShiftLock(state, LatticeShiftPhase.ACTIVE, false, 0.9f)
+        assertFalse(activeUnlocked.blockToggle)
+        assertFalse(activeUnlocked.blockActiveVent)
+        assertEquals(0f, activeUnlocked.lockRemaining, 1e-4f)
+
+        val leaving = CrystalShipMath.advanceLatticeShiftLock(state, LatticeShiftPhase.OUT, false, 0.4f)
+        assertTrue(leaving.blockToggle)
+        assertTrue(leaving.blockActiveVent)
+
+        val condensedLock = CrystalShipMath.advanceLatticeShiftLock(state, LatticeShiftPhase.COOLDOWN, false, 0.05f)
+        assertTrue(condensedLock.blockToggle)
+        assertTrue(condensedLock.blockActiveVent)
+        assertEquals(2.0f, condensedLock.lockRemaining, 1e-4f)
+
+        val condensedUnlock = CrystalShipMath.advanceLatticeShiftLock(state, LatticeShiftPhase.IDLE, false, 2.0f)
+        assertFalse(condensedUnlock.blockToggle)
+        assertFalse(condensedUnlock.blockActiveVent)
+
+        CrystalShipMath.advanceLatticeShiftLock(state, LatticeShiftPhase.IN, false, 0.2f)
+        CrystalShipMath.advanceLatticeShiftLock(state, LatticeShiftPhase.ACTIVE, false, 0.05f)
+        val interrupted = CrystalShipMath.advanceLatticeShiftLock(state, LatticeShiftPhase.ACTIVE, true, 0.05f)
+        assertFalse(interrupted.blockToggle)
+        assertFalse(interrupted.blockActiveVent)
+        assertEquals(0f, interrupted.lockRemaining, 1e-4f)
     }
 
     @Test

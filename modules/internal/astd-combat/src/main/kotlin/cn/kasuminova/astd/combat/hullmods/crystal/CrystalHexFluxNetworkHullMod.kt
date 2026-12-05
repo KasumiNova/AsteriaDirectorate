@@ -26,7 +26,8 @@ import java.awt.Color
 class CrystalHexFluxNetworkHullMod : BaseHullMod() {
 
     companion object {
-        val VENT_RATE_BONUS = ScalingEntry(0.15f, 0.25f, 0.55f)
+        val WEAPON_FLUX_REDUCTION = ScalingEntry(0.10f, 0.20f, 0.50f)
+        val VENT_RATE_BONUS = ScalingEntry(0.20f, 0.25f, 0.40f)
         val EMP_RESIST = ScalingEntry(0.40f, 0.50f, 0.80f)
         val VENT_DAMAGE_REDUCTION = ScalingEntry(0.22f, 0.33f, 0.66f)
 
@@ -39,9 +40,14 @@ class CrystalHexFluxNetworkHullMod : BaseHullMod() {
 
     override fun applyEffectsBeforeShipCreation(hullSize: ShipAPI.HullSize, stats: MutableShipStatsAPI, id: String) {
         val isPlayer = (stats.fleetMember?.owner ?: 1) == 0 || isInPlayerFleet(stats)
+        val fluxReduction = DifficultyTuningImpl.valueFor(WEAPON_FLUX_REDUCTION, isPlayer).coerceIn(0f, 0.90f)
+        val fluxMult = 1f - fluxReduction
         val ventBonus = DifficultyTuningImpl.valueFor(VENT_RATE_BONUS, isPlayer)
         val empResist = DifficultyTuningImpl.valueFor(EMP_RESIST, isPlayer).coerceIn(0f, 0.95f)
 
+        stats.ballisticWeaponFluxCostMod.modifyMult(id, fluxMult)
+        stats.energyWeaponFluxCostMod.modifyMult(id, fluxMult)
+        stats.missileWeaponFluxCostMod.modifyMult(id, fluxMult)
         stats.ventRateMult.modifyPercent(id, ventBonus * 100f)
         stats.empDamageTakenMult.modifyMult(id, 1f - empResist)
     }
@@ -54,8 +60,7 @@ class CrystalHexFluxNetworkHullMod : BaseHullMod() {
         val stats = ship.mutableStats
         val isPlayer = ship.owner == 0
 
-        // 过载时若当前辐能水平大于 50%，立即终止过载并转入强制排辐
-        if (!engine.isPaused && tracker.isOverloaded && tracker.fluxLevel > CrystalShipMath.OVERLOAD_CONVERT_MIN_FLUX_LEVEL) {
+        if (!engine.isPaused && tracker.isOverloaded) {
             tracker.stopOverload()
             tracker.ventFlux()
             ship.setCustomData(CrystalShipIds.DATA_FORCE_CONDENSED_FLAG, true)
@@ -117,15 +122,21 @@ class CrystalHexFluxNetworkHullMod : BaseHullMod() {
         isForModSpec: Boolean,
     ) {
         val isPlayer = ship == null || ship.owner == 0
+        val fluxReduction = DifficultyTuningImpl.valueFor(WEAPON_FLUX_REDUCTION, isPlayer).coerceIn(0f, 0.90f)
         val ventBonus = DifficultyTuningImpl.valueFor(VENT_RATE_BONUS, isPlayer)
         val empResist = DifficultyTuningImpl.valueFor(EMP_RESIST, isPlayer).coerceIn(0f, 0.95f)
         val ventDr = DifficultyTuningImpl.valueFor(VENT_DAMAGE_REDUCTION, isPlayer).coerceIn(0f, 0.90f)
-        val overloadThreshold = unsignedPercentOf(CrystalShipMath.OVERLOAD_CONVERT_MIN_FLUX_LEVEL)
 
         tooltip.hullmodCard(width, THEME, spec?.displayName) {
             para("ui.hullmod.crystal_hex_flux.desc")
             heading("ui.hullmod.export.section.effect")
             table {
+                row(
+                    "ui.hullmod.crystal_hex_flux.row.weapon_flux.label",
+                    "ui.hullmod.crystal_hex_flux.row.weapon_flux.value",
+                    HullmodTone.DEFAULT, HullmodTone.POSITIVE,
+                    v("pct", signedPercentOf(-fluxReduction)),
+                )
                 row(
                     "ui.hullmod.crystal_hex_flux.row.vent.label",
                     "ui.hullmod.crystal_hex_flux.row.vent.value",
@@ -147,8 +158,6 @@ class CrystalHexFluxNetworkHullMod : BaseHullMod() {
             }
             para(
                 "ui.hullmod.crystal_hex_flux.line.overload_vent",
-                v("threshold", overloadThreshold),
-                hl(overloadThreshold, HullmodTone.HIGHLIGHT),
                 hl("强制排辐", HullmodTone.HIGHLIGHT),
             )
             spacer(6f)

@@ -22,12 +22,13 @@ import java.awt.Color
 class CrystalCelestialHullMod : BaseHullMod() {
 
     companion object {
-        val WEAPON_FLUX_PENALTY = ScalingEntry(0.30f, 0.25f, 0.10f)
-        val RANGE_FRIGATE = ScalingEntry(0.05f, 0.10f, 0.25f)
+        val RANGE_FRIGATE = ScalingEntry(0.15f, 0.20f, 0.35f)
         val RANGE_DESTROYER = ScalingEntry(0.15f, 0.20f, 0.35f)
         val RANGE_CRUISER = ScalingEntry(0.25f, 0.30f, 0.45f)
         val RANGE_CAPITAL = ScalingEntry(0.35f, 0.40f, 0.55f)
+        val HULL_DAMAGE_REDUCTION = ScalingEntry(0.20f, 0.30f, 0.60f)
 
+        const val MIN_ARMOR_FRACTION_BONUS = 0.10f
         private const val INVALID_CAPTAIN_CR_PENALTY = -10f
         private val THEME = HullmodThemes.CRYSTAL
 
@@ -72,15 +73,14 @@ class CrystalCelestialHullMod : BaseHullMod() {
             )
         }
 
-        val fluxPenalty = DifficultyTuningImpl.valueFor(WEAPON_FLUX_PENALTY, isPlayer)
-        stats.ballisticWeaponFluxCostMod.modifyMult(id, 1f + fluxPenalty)
-        stats.energyWeaponFluxCostMod.modifyMult(id, 1f + fluxPenalty)
-        stats.missileWeaponFluxCostMod.modifyMult(id, 1f + fluxPenalty)
-
         val rangeBonus = rangeBonusFor(hullSize, isPlayer)
         val rangePercent = rangeBonus * 100f
         stats.ballisticWeaponRangeBonus.modifyPercent(id, rangePercent)
         stats.energyWeaponRangeBonus.modifyPercent(id, rangePercent)
+
+        val hullDr = DifficultyTuningImpl.valueFor(HULL_DAMAGE_REDUCTION, isPlayer).coerceIn(0f, 0.90f)
+        stats.hullDamageTakenMult.modifyMult(id, 1f - hullDr)
+        stats.minArmorFraction.modifyFlat(id, MIN_ARMOR_FRACTION_BONUS)
     }
 
     override fun applyEffectsAfterShipCreation(ship: ShipAPI, id: String) {
@@ -103,7 +103,7 @@ class CrystalCelestialHullMod : BaseHullMod() {
         isForModSpec: Boolean,
     ) {
         val isPlayer = ship == null || ship.owner == 0
-        val fluxPenalty = DifficultyTuningImpl.valueFor(WEAPON_FLUX_PENALTY, isPlayer)
+        val hullDr = DifficultyTuningImpl.valueFor(HULL_DAMAGE_REDUCTION, isPlayer).coerceIn(0f, 0.90f)
         val rFrig = signedPercentOf(DifficultyTuningImpl.valueFor(RANGE_FRIGATE, isPlayer))
         val rDest = signedPercentOf(DifficultyTuningImpl.valueFor(RANGE_DESTROYER, isPlayer))
         val rCrui = signedPercentOf(DifficultyTuningImpl.valueFor(RANGE_CRUISER, isPlayer))
@@ -120,16 +120,22 @@ class CrystalCelestialHullMod : BaseHullMod() {
                     HullmodTone.DEFAULT, HullmodTone.HIGHLIGHT,
                 )
                 row(
-                    "ui.hullmod.crystal_celestial.row.flux.label",
-                    "ui.hullmod.crystal_celestial.row.flux.value",
-                    HullmodTone.DEFAULT, HullmodTone.RED,
-                    v("pct", signedPercentOf(fluxPenalty)),
-                )
-                row(
                     "ui.hullmod.crystal_celestial.row.range.label",
                     "ui.hullmod.crystal_celestial.row.range.value",
                     HullmodTone.DEFAULT, HullmodTone.POSITIVE,
                     v("ranges", "$rFrig / $rDest / $rCrui / $rCap"),
+                )
+                row(
+                    "ui.hullmod.crystal_celestial.row.hull_dr.label",
+                    "ui.hullmod.crystal_celestial.row.hull_dr.value",
+                    HullmodTone.DEFAULT, HullmodTone.POSITIVE,
+                    v("pct", unsignedPercentOf(hullDr)),
+                )
+                row(
+                    "ui.hullmod.crystal_celestial.row.min_armor.label",
+                    "ui.hullmod.crystal_celestial.row.min_armor.value",
+                    HullmodTone.DEFAULT, HullmodTone.POSITIVE,
+                    v("pct", signedPercentOf(MIN_ARMOR_FRACTION_BONUS)),
                 )
             }
             heading("ui.hullmod.crystal_celestial.section.limits")

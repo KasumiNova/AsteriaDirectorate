@@ -1,7 +1,9 @@
 package cn.kasuminova.astd.combat.effect.crystal
 
+import cn.kasuminova.astd.api.difficulty.ScalingEntry
 import cn.kasuminova.astd.combat.effect.generic.CombatVfxBootstrap
 import cn.kasuminova.astd.combat.effect.generic.ProjectileSpecOnFireDispatcher
+import cn.kasuminova.astd.impl.difficulty.DifficultyTuningImpl
 import cn.kasuminova.astd.impl.render.CrystalPalette
 import cn.kasuminova.astd.impl.render.CrystalVfxPrimitives
 import cn.kasuminova.astd.renderer.boxutil.BoxUtilCombatVfx
@@ -131,12 +133,14 @@ class CrystalShardTorrentOnFireEffect : OnFireEffectPlugin {
             deepColor = CrystalMuzzleFireShader.CHILL_DEEP,
         )
 
+        val isPlayer = ship.owner == 0
         if (plating != null && plating.maxPlating > 0f) {
             val minReserve = plating.maxPlating * 0.10f
             val available = (plating.currentPlating - minReserve).coerceAtLeast(0f)
-            val calc = CrystalWeaponMath.shardTorrentCostAndDamage(hasPlating = true, maxPoolValue = plating.maxPlating)
+            val mult = DifficultyTuningImpl.valueFor(PLATING_DAMAGE_MULT, isPlayer).coerceAtLeast(0f)
+            val calc = CrystalWeaponMath.shardTorrentCostAndDamage(hasPlating = true, maxPoolValue = plating.maxPlating, damageMult = mult)
             val actualCost = if (available > 0f) plating.consumePlating(calc.cost.coerceAtMost(available)) else 0f
-            projectile.damage.damage = (actualCost * 2.0f).coerceAtLeast(1f)
+            projectile.damage.damage = (actualCost * mult).coerceAtLeast(1f)
             CrystalVfxPrimitives.spawnHexShardBurst(
                 engine = engine,
                 center = muzzle,
@@ -154,15 +158,15 @@ class CrystalShardTorrentOnFireEffect : OnFireEffectPlugin {
                 spreadHalfAngleDeg = 22f,
             )
         } else {
-            val calc = CrystalWeaponMath.shardTorrentCostAndDamage(hasPlating = false, maxPoolValue = ship.maxHitpoints)
+            val mult = DifficultyTuningImpl.valueFor(HULL_DAMAGE_MULT, isPlayer).coerceAtLeast(0f)
+            val calc = CrystalWeaponMath.shardTorrentCostAndDamage(hasPlating = false, maxPoolValue = ship.maxHitpoints, damageMult = mult)
             val minReserve = ship.maxHitpoints * 0.10f
             val removable = (ship.hitpoints - minReserve).coerceAtLeast(0f)
             val actualCost = calc.cost.coerceAtMost(removable)
             if (actualCost > 0f) {
                 ship.hitpoints = (ship.hitpoints - actualCost).coerceAtLeast(1f)
             }
-            projectile.damage.damage = (actualCost * 1.5f).coerceAtLeast(1f)
-            // 结构代弹：混入暗炭灰岩晶碎片与警示冷电
+            projectile.damage.damage = (actualCost * mult).coerceAtLeast(1f)
             CrystalVfxPrimitives.spawnHexShardBurst(
                 engine = engine,
                 center = muzzle,
@@ -180,6 +184,11 @@ class CrystalShardTorrentOnFireEffect : OnFireEffectPlugin {
                 spreadHalfAngleDeg = 28f,
             )
         }
+    }
+
+    companion object {
+        val PLATING_DAMAGE_MULT = ScalingEntry(1.75f, 2.00f, 2.75f)
+        val HULL_DAMAGE_MULT = ScalingEntry(1.25f, 1.50f, 2.25f)
     }
 }
 

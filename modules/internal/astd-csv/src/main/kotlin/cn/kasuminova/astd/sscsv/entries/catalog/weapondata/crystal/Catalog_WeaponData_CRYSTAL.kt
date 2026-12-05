@@ -25,12 +25,12 @@ object Wpn_astd_hy_cold_ray : WeaponDataEntry() {
     override val tier: Int = 3
     override val baseValue: Int = 18000
     override val range: Int = 600
-    override val damagePerSecond: Int = 240
+    override val damagePerSecond: Int = 300
     override val damagePerShot: Int = 0
     override val turnRate: Int = 95
     override val ops: Int = 8
     override val type: String = "ENERGY"
-    override val energyPerSecond: Int = 360
+    override val energyPerSecond: Int = 300
     override val chargeup: Double = 0.12
     override val chargedown: Double = 0.12
     override val beamSpeed: Int = 10000
@@ -41,6 +41,8 @@ object Wpn_astd_hy_cold_ray : WeaponDataEntry() {
     override val primaryRoleStr: String = SsI18n.t("weapon.$id.primaryRoleStr")
     override val customPrimary: String = SsI18n.t("weapon.$id.tooltip.customPrimary")
     override val customPrimaryHL: String = SsI18n.t("weapon.$id.tooltip.customPrimaryHL")
+    override val customAncillary: String = SsI18n.t("weapon.$id.tooltip.customAncillary")
+    override val customAncillaryHL: String = SsI18n.t("weapon.$id.tooltip.customAncillaryHL")
     override val number: Int = 9301
 }
 
@@ -65,6 +67,8 @@ object Wpn_astd_hy_ice_spike : WeaponDataEntry(), SsProjProjectileOutputs {
     override val primaryRoleStr: String = SsI18n.t("weapon.$id.primaryRoleStr")
     override val customPrimary: String = SsI18n.t("weapon.$id.tooltip.customPrimary")
     override val customPrimaryHL: String = SsI18n.t("weapon.$id.tooltip.customPrimaryHL")
+    override val customAncillary: String = SsI18n.t("weapon.$id.tooltip.customAncillary")
+    override val customAncillaryHL: String = SsI18n.t("weapon.$id.tooltip.customAncillaryHL")
     override val number: Int = 9302
 
     override val projSpec: ProjectileProjSpec = ProjectileProjSpec.boxBolt(
@@ -85,23 +89,25 @@ object Wpn_astd_hy_glacial_cutter : WeaponDataEntry() {
     override val tier: Int = 3
     override val baseValue: Int = 34000
     override val range: Int = 1000
-    override val damagePerSecond: Int = 1600
+    override val damagePerSecond: Int = 1067
     override val damagePerShot: Int = 0
     override val turnRate: Int = 35
-    override val ops: Int = 15
+    override val ops: Int = 16
     override val type: String = "ENERGY"
-    override val energyPerSecond: Int = 2600
+    override val energyPerSecond: Int = 1600
     override val chargeup: Double = 0.5
     override val chargedown: Double = 0.25
-    override val burstSize: Double = 1.0
-    override val burstDelay: Double = 4.25
+    override val burstSize: Double = 1.5
+    override val burstDelay: Double = 3.75
     override val beamSpeed: Int = 10000
-    override val tags: String = "beam15, energy15, $CRYSTAL_PRIVATE_TAGS"
+    override val tags: String = "beam16, energy16, $CRYSTAL_PRIVATE_TAGS"
     override val groupTag: String = CRYSTAL_GROUP
     override val tech: String = CRYSTAL_TECH
     override val primaryRoleStr: String = SsI18n.t("weapon.$id.primaryRoleStr")
     override val customPrimary: String = SsI18n.t("weapon.$id.tooltip.customPrimary")
     override val customPrimaryHL: String = SsI18n.t("weapon.$id.tooltip.customPrimaryHL")
+    override val customAncillary: String = SsI18n.t("weapon.$id.tooltip.customAncillary")
+    override val customAncillaryHL: String = SsI18n.t("weapon.$id.tooltip.customAncillaryHL")
     override val number: Int = 9303
 }
 
@@ -111,9 +117,9 @@ object Wpn_astd_hy_permafrost_dem : WeaponDataEntry(), SsProjMissileOutputs {
     override val tier: Int = 3
     override val baseValue: Int = 38000
     override val range: Int = 3000
-    override val damagePerShot: Int = 10000
+    override val damagePerShot: Int = 8000
     override val turnRate: Int = 30
-    override val ops: Int = 16
+    override val ops: Int = 18
     override val ammo: Int = 4
     override val ammoPerSec: Double = 0.0333
     override val reloadSize: Int = 1
@@ -126,12 +132,14 @@ object Wpn_astd_hy_permafrost_dem : WeaponDataEntry(), SsProjMissileOutputs {
     override val flightTime: Double = 16.0
     override val projHitpoints: Int = 800
     override val aiHints: Set<AiHint> = setOf(AiHint.DO_NOT_AIM, AiHint.STRIKE)
-    override val tags: String = "missile16, strike16, $CRYSTAL_PRIVATE_TAGS"
+    override val tags: String = "missile18, strike18, $CRYSTAL_PRIVATE_TAGS"
     override val groupTag: String = CRYSTAL_GROUP
     override val tech: String = CRYSTAL_TECH
     override val primaryRoleStr: String = SsI18n.t("weapon.$id.primaryRoleStr")
     override val customPrimary: String = SsI18n.t("weapon.$id.tooltip.customPrimary")
     override val customPrimaryHL: String = SsI18n.t("weapon.$id.tooltip.customPrimaryHL")
+    override val customAncillary: String = SsI18n.t("weapon.$id.tooltip.customAncillary")
+    override val customAncillaryHL: String = SsI18n.t("weapon.$id.tooltip.customAncillaryHL")
     override val noDpsInTooltip: Boolean = true
     override val number: Int = 9304
 
@@ -223,7 +231,7 @@ object Wpn_astd_hy_permafrost_dem_payload : WeaponDataEntry() {
     override val tier: Int = 3
     override val baseValue: Int = 0
     override val range: Int = 900
-    override val damagePerSecond: Int = 10000
+    override val damagePerSecond: Int = 6000
     override val damagePerShot: Int = 0
     override val turnRate: Int = 30
     override val type: String = "FRAGMENTATION"
@@ -245,9 +253,9 @@ object Wpn_astd_hy_shard_torrent : WeaponDataEntry(), SsProjProjectileOutputs {
     override val tier: Int = 3
     override val baseValue: Int = 34000
     override val range: Int = 1000
-    override val damagePerShot: Int = 50
+    override val damagePerShot: Int = 100
     override val turnRate: Int = 45
-    override val ops: Int = 15
+    override val ops: Int = 16
     override val type: String = "KINETIC"
     override val energyPerShot: Int = 100
     override val chargeup: Double = 0.2
@@ -259,12 +267,14 @@ object Wpn_astd_hy_shard_torrent : WeaponDataEntry(), SsProjProjectileOutputs {
     override val spreadPerShot: Double = 1.0
     override val spreadDecayPerSec: Double = 8.0
     override val projSpeed: Int = 1550
-    override val tags: String = "kinetic15, $CRYSTAL_PRIVATE_TAGS"
+    override val tags: String = "kinetic16, $CRYSTAL_PRIVATE_TAGS"
     override val groupTag: String = CRYSTAL_GROUP
     override val tech: String = CRYSTAL_TECH
     override val primaryRoleStr: String = SsI18n.t("weapon.$id.primaryRoleStr")
     override val customPrimary: String = SsI18n.t("weapon.$id.tooltip.customPrimary")
     override val customPrimaryHL: String = SsI18n.t("weapon.$id.tooltip.customPrimaryHL")
+    override val customAncillary: String = SsI18n.t("weapon.$id.tooltip.customAncillary")
+    override val customAncillaryHL: String = SsI18n.t("weapon.$id.tooltip.customAncillaryHL")
     override val number: Int = 9307
 
     override val projSpec: ProjectileProjSpec = ProjectileProjSpec.boxBolt(
@@ -287,7 +297,7 @@ object Wpn_astd_hy_negentropy_blast : WeaponDataEntry(), SsProjProjectileOutputs
     override val range: Int = 1200
     override val damagePerShot: Int = 1200
     override val turnRate: Int = 24
-    override val ops: Int = 32
+    override val ops: Int = 33
     override val ammo: Int = 4
     override val ammoPerSec: Double = 0.25
     override val reloadSize: Int = 1
@@ -298,12 +308,14 @@ object Wpn_astd_hy_negentropy_blast : WeaponDataEntry(), SsProjProjectileOutputs
     override val burstSize: Int = 1
     override val burstDelay: Double = 0.0
     override val projSpeed: Int = 1800
-    override val tags: String = "energy32, LR, $CRYSTAL_PRIVATE_TAGS"
+    override val tags: String = "energy33, LR, $CRYSTAL_PRIVATE_TAGS"
     override val groupTag: String = CRYSTAL_GROUP
     override val tech: String = CRYSTAL_TECH
     override val primaryRoleStr: String = SsI18n.t("weapon.$id.primaryRoleStr")
     override val customPrimary: String = SsI18n.t("weapon.$id.tooltip.customPrimary")
     override val customPrimaryHL: String = SsI18n.t("weapon.$id.tooltip.customPrimaryHL")
+    override val customAncillary: String = SsI18n.t("weapon.$id.tooltip.customAncillary")
+    override val customAncillaryHL: String = SsI18n.t("weapon.$id.tooltip.customAncillaryHL")
     override val number: Int = 9308
 
     override val projSpec: ProjectileProjSpec = ProjectileProjSpec.boxBolt(
@@ -326,21 +338,23 @@ object Wpn_astd_hy_rift_ice_lance : WeaponDataEntry(), SsProjProjectileOutputs {
     override val range: Int = 1200
     override val damagePerShot: Int = 2000
     override val turnRate: Int = 20
-    override val ops: Int = 34
+    override val ops: Int = 35
     override val type: String = "KINETIC"
     override val energyPerShot: Int = 3500
     override val chargeup: Double = 1.5
-    override val chargedown: Double = 5.5
+    override val chargedown: Double = 6.5
     override val burstSize: Int = 1
     override val burstDelay: Double = 0.0
     override val projSpeed: Int = 2600
     override val aiHints: Set<AiHint> = setOf(AiHint.STRIKE)
-    override val tags: String = "kinetic34, strike34, LR, $CRYSTAL_PRIVATE_TAGS"
+    override val tags: String = "kinetic35, strike35, LR, $CRYSTAL_PRIVATE_TAGS"
     override val groupTag: String = CRYSTAL_GROUP
     override val tech: String = CRYSTAL_TECH
     override val primaryRoleStr: String = SsI18n.t("weapon.$id.primaryRoleStr")
     override val customPrimary: String = SsI18n.t("weapon.$id.tooltip.customPrimary")
     override val customPrimaryHL: String = SsI18n.t("weapon.$id.tooltip.customPrimaryHL")
+    override val customAncillary: String = SsI18n.t("weapon.$id.tooltip.customAncillary")
+    override val customAncillaryHL: String = SsI18n.t("weapon.$id.tooltip.customAncillaryHL")
     override val number: Int = 9309
 
     override val projSpec: ProjectileProjSpec = ProjectileProjSpec.boxBolt(
@@ -364,15 +378,15 @@ object Wpn_astd_hy_eternal_collapse : WeaponDataEntry() {
     override val damagePerSecond: Int = 1067
     override val damagePerShot: Int = 0
     override val turnRate: Int = 20
-    override val ops: Int = 34
+    override val ops: Int = 35
     override val type: String = "ENERGY"
     override val energyPerSecond: Int = 1867
     override val chargeup: Double = 1.0
     override val chargedown: Double = 0.5
     override val burstSize: Double = 3.0
-    override val burstDelay: Double = 4.5
+    override val burstDelay: Double = 5.5
     override val beamSpeed: Int = 10000
-    override val tags: String = "beam34, energy34, LR, $CRYSTAL_PRIVATE_TAGS"
+    override val tags: String = "beam35, energy35, LR, $CRYSTAL_PRIVATE_TAGS"
     override val groupTag: String = CRYSTAL_GROUP
     override val tech: String = CRYSTAL_TECH
     override val primaryRoleStr: String = SsI18n.t("weapon.$id.primaryRoleStr")
@@ -407,6 +421,8 @@ object Wpn_astd_hy_entropy_torpedo : WeaponDataEntry(), SsProjMissileOutputs {
     override val primaryRoleStr: String = SsI18n.t("weapon.$id.primaryRoleStr")
     override val customPrimary: String = SsI18n.t("weapon.$id.tooltip.customPrimary")
     override val customPrimaryHL: String = SsI18n.t("weapon.$id.tooltip.customPrimaryHL")
+    override val customAncillary: String = SsI18n.t("weapon.$id.tooltip.customAncillary")
+    override val customAncillaryHL: String = SsI18n.t("weapon.$id.tooltip.customAncillaryHL")
     override val noDpsInTooltip: Boolean = true
     override val number: Int = 9311
 

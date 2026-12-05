@@ -19,7 +19,7 @@ object Sys_astd_crystal_lattice_shift : ShipSystemWithSystemFileEntry() {
     override val chargeUp: Double = 0.8
     override val active: Double? = null
     override val down: Double = 0.8
-    override val cooldown: Double = 1.0
+    override val cooldown: Double = 2.0
 
     override val tags: String = "defensive"
     override val icon: String = "graphics/icons/hullsys/astd_hy_lattice_shift.png"

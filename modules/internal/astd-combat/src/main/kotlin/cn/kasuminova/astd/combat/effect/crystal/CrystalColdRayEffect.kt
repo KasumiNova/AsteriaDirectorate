@@ -1,7 +1,9 @@
 package cn.kasuminova.astd.combat.effect.crystal
 
+import cn.kasuminova.astd.api.difficulty.ScalingEntry
 import cn.kasuminova.astd.impl.combat.ExplosionStrikeImpl
 import cn.kasuminova.astd.impl.combat.FullExplosionFalloffImpl
+import cn.kasuminova.astd.impl.difficulty.DifficultyTuningImpl
 import cn.kasuminova.astd.impl.render.CrystalPalette
 import cn.kasuminova.astd.impl.render.CrystalVfxPrimitives
 import cn.kasuminova.astd.renderer.boxutil.BoxUtilCombatVfx
@@ -146,9 +148,10 @@ class CrystalColdRayBeamEffect : BeamEffectPlugin {
         if (explodedSet.put(candidate, true) != null) return
 
         val loc = Vector2f(candidate.location ?: entry.lastLoc)
-        val damage = entry.maxHp.coerceAtLeast(1f)
         val source = beam.source
         val owner = source?.owner ?: 0
+        val ratio = DifficultyTuningImpl.valueFor(FROST_EXPLOSION_HP_RATIO, owner == 0).coerceAtLeast(0f)
+        val damage = (entry.maxHp * ratio).coerceAtLeast(1f)
         ExplosionStrikeImpl.strike(
             engine = engine,
             center = loc,
@@ -248,7 +251,8 @@ class CrystalColdRayBeamEffect : BeamEffectPlugin {
 
     companion object {
         const val FROST_EXPLOSION_RADIUS = 150f
-        private const val CHILL_TICK_SECONDS = 0.5f
+        val FROST_EXPLOSION_HP_RATIO = ScalingEntry(0.75f, 1.00f, 1.75f)
+        private const val CHILL_TICK_SECONDS = 1.0f
         private const val TRACK_TTL_SECONDS = 0.45f
         private const val MAX_TRACKED_SMALLS = 8
         private const val MAX_KILL_SHADERS_PER_FRAME = 3

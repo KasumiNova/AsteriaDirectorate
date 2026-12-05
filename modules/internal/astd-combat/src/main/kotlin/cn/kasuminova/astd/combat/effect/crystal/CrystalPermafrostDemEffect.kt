@@ -1,6 +1,9 @@
 package cn.kasuminova.astd.combat.effect.crystal
 
+import cn.kasuminova.astd.api.difficulty.ScalingEntry
 import cn.kasuminova.astd.combat.effect.generic.ProjectileSpecOnFireDispatcher
+import cn.kasuminova.astd.impl.combat.DcrDamageAttribution
+import cn.kasuminova.astd.impl.difficulty.DifficultyTuningImpl
 import cn.kasuminova.astd.impl.render.CrystalPalette
 import cn.kasuminova.astd.impl.render.CrystalVfxPrimitives
 import cn.kasuminova.astd.renderer.boxutil.BoxUtilCombatVfx
@@ -13,6 +16,7 @@ import com.fs.starfarer.api.combat.BaseEveryFrameCombatPlugin
 import com.fs.starfarer.api.combat.BeamAPI
 import com.fs.starfarer.api.combat.BeamEffectPlugin
 import com.fs.starfarer.api.combat.CombatEngineAPI
+import com.fs.starfarer.api.combat.DamageType
 import com.fs.starfarer.api.combat.DamagingProjectileAPI
 import com.fs.starfarer.api.combat.EveryFrameWeaponEffectPlugin
 import com.fs.starfarer.api.combat.MissileAPI
@@ -180,19 +184,59 @@ class CrystalPermafrostDemPayloadBeamEffect : BeamEffectPlugin {
 
     private var chillElapsed: Float = 0f
     private var chillApplied: Int = 0
+    private var pendingEnergyTime: Float = 0f
+    private var energyDealtThisBeam: Float = 0f
     private var lastBeam: BeamAPI? = null
     private val hitBurstInterval = IntervalUtil(0.055f, 0.085f)
 
     override fun advance(amount: Float, engine: CombatEngineAPI, beam: BeamAPI) {
         if (engine.isPaused || amount <= 0f) return
-        if (beam.brightness < 0.85f) return
         if (beam !== lastBeam) {
             lastBeam = beam
             chillElapsed = 0f
             chillApplied = 0
+            pendingEnergyTime = 0f
+            energyDealtThisBeam = 0f
         }
 
-        val target = beam.damageTarget ?: return
+        val isPlayer = (beam.source?.owner ?: 1) == 0
+        val fragTarget = DifficultyTuningImpl.valueFor(FRAG_DAMAGE, isPlayer).coerceAtLeast(0f)
+        beam.damage.modifier.modifyMult(FRAG_SCALE_MOD_ID, fragTarget / BASE_FRAG_DAMAGE)
+
+        val target = beam.damageTarget ?: run {
+            pendingEnergyTime = 0f
+            return
+        }
+
+        val brightness = beam.brightness.coerceIn(0f, 1f)
+        pendingEnergyTime += amount * brightness
+        if (beam.didDamageThisFrame() && pendingEnergyTime > 0f) {
+            val energyTarget = DifficultyTuningImpl.valueFor(ENERGY_DAMAGE, isPlayer).coerceAtLeast(0f)
+            val statMult = (beam.source?.mutableStats?.energyWeaponDamageMult?.modifiedValue ?: 1f).coerceAtLeast(0f)
+            val maxEnergy = energyTarget * statMult
+            val remainingEnergy = (maxEnergy - energyDealtThisBeam).coerceAtLeast(0f)
+            val frameEnergy = (maxEnergy * (pendingEnergyTime / EFFECTIVE_BEAM_WINDOW).coerceAtMost(0.35f))
+                .coerceAtMost(remainingEnergy)
+            pendingEnergyTime = 0f
+            if (frameEnergy > 0f) {
+                energyDealtThisBeam += frameEnergy
+                engine.applyDamage(
+                    target,
+                    Vector2f(beam.to),
+                    frameEnergy,
+                    DamageType.ENERGY,
+                    0f,
+                    false,
+                    false,
+                    beam.source,
+                    false,
+                )
+                DcrDamageAttribution.clarify(beam.source, target, DamageType.ENERGY, frameEnergy, 0f, beam.weapon?.displayName)
+            }
+        }
+
+        if (brightness < 0.85f) return
+
         if (target is ShipAPI && target.isAlive && !target.isHulk && chillApplied < MAX_CHILL_STACKS) {
             chillElapsed += amount
             while (chillElapsed >= CHILL_STEP_SECONDS && chillApplied < MAX_CHILL_STACKS) {
@@ -236,9 +280,13 @@ class CrystalPermafrostDemPayloadBeamEffect : BeamEffectPlugin {
     }
 
     companion object {
-        private const val PAYLOAD_DURATION = 1.0f
-        private const val MAX_CHILL_STACKS = 15
-        private const val CHILL_STEP_SECONDS = PAYLOAD_DURATION / MAX_CHILL_STACKS
+        val ENERGY_DAMAGE = ScalingEntry(1500f, 2000f, 3500f)
+        val FRAG_DAMAGE = ScalingEntry(5000f, 6000f, 9000f)
+        private const val BASE_FRAG_DAMAGE = 6000f
+        private const val FRAG_SCALE_MOD_ID = "astd_hy_permafrost_dem_frag_scale"
+        private const val EFFECTIVE_BEAM_WINDOW = 0.84f
+        private const val MAX_CHILL_STACKS = 12
+        private const val CHILL_STEP_SECONDS = EFFECTIVE_BEAM_WINDOW / MAX_CHILL_STACKS
     }
 }
 

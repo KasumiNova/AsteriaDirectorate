@@ -1,9 +1,11 @@
 package cn.kasuminova.astd.combat.effect.crystal
 
+import cn.kasuminova.astd.api.difficulty.ScalingEntry
 import cn.kasuminova.astd.combat.effect.generic.CombatVfxBootstrap
 import cn.kasuminova.astd.combat.effect.generic.ProjectileSpecOnFireDispatcher
 import cn.kasuminova.astd.impl.combat.ExplosionStrikeImpl
 import cn.kasuminova.astd.impl.combat.FullExplosionFalloffImpl
+import cn.kasuminova.astd.impl.difficulty.DifficultyTuningImpl
 import cn.kasuminova.astd.impl.render.CrystalPalette
 import cn.kasuminova.astd.impl.render.CrystalVfxPrimitives
 import cn.kasuminova.astd.renderer.boxutil.BoxUtilCombatVfx
@@ -196,9 +198,10 @@ class CrystalRiftIceLanceOnHitEffect : OnHitEffectPlugin {
         val facing = projectile.facing
 
         val ship = target as? ShipAPI
-        val panel = projectile.damageAmount.coerceAtLeast(1f)
+        val owner = projectile.owner
+        val damagePerStack = DifficultyTuningImpl.valueFor(DETONATE_DAMAGE_PER_STACK, owner == 0).coerceAtLeast(0f)
         val chillStacks = if (ship != null && ship.isAlive && !ship.isHulk) CrystalStatusAccess.chillStacks(ship) else 0
-        val detonate = CrystalWeaponMath.riftIceLanceDetonate(chillStacks, panel)
+        val detonate = CrystalWeaponMath.riftIceLanceDetonate(chillStacks, damagePerStack)
 
         spawnStandardImpact(engine, hitPoint, facing, triggeredDetonate = detonate.triggered)
 
@@ -207,11 +210,10 @@ class CrystalRiftIceLanceOnHitEffect : OnHitEffectPlugin {
         val consumed = CrystalStatusAccess.consumeChill(ship, detonate.consumedStacks)
         if (consumed <= 0) return
 
-        val aoeDamage = panel * (consumed * 0.20f)
+        val aoeDamage = consumed * damagePerStack
         val scale = (1.0f + ((consumed - 5f) / 20f).coerceIn(0f, 0.8f))
         val coneRange = DETONATE_CONICAL_BASE_RANGE * (0.85f + 0.25f * scale)
         val source = projectile.source
-        val owner = projectile.owner
 
         ExplosionStrikeImpl.strike(
             engine = engine,
@@ -428,6 +430,7 @@ class CrystalRiftIceLanceOnHitEffect : OnHitEffectPlugin {
     }
 
     companion object {
+        val DETONATE_DAMAGE_PER_STACK = ScalingEntry(175f, 200f, 275f)
         private const val DETONATE_CONICAL_BASE_RANGE = 400f
         private const val DETONATE_CONE_HALF_ANGLE_DEG = 35f
     }

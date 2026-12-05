@@ -1,6 +1,8 @@
 package cn.kasuminova.astd.combat.effect.crystal
 
+import cn.kasuminova.astd.api.difficulty.ScalingEntry
 import cn.kasuminova.astd.impl.combat.DcrDamageAttribution
+import cn.kasuminova.astd.impl.difficulty.DifficultyTuningImpl
 import cn.kasuminova.astd.impl.render.CrystalPalette
 import cn.kasuminova.astd.impl.render.CrystalVfxPrimitives
 import cn.kasuminova.astd.renderer.boxutil.BoxUtilCombatVfx
@@ -76,12 +78,13 @@ class CrystalIceSpikeOnHitEffect : OnHitEffectPlugin {
             return
         }
 
-        // 命中装甲或船体：附着实体冰锥 3s，不设附着数量上限
         val panelDamage = projectile.damageAmount.coerceAtLeast(1f)
+        val sourceOwner = projectile.owner
         engine.addPlugin(
             AttachedCrystalIceSpikePlugin(
                 ship = ship,
                 source = projectile.source,
+                sourceOwner = sourceOwner,
                 hitPoint = hitPoint,
                 spikeFacingDeg = projectile.facing,
                 panelDamage = panelDamage,
@@ -91,13 +94,15 @@ class CrystalIceSpikeOnHitEffect : OnHitEffectPlugin {
     }
 
     companion object {
-        private const val ENTROPY_STACKS_ON_HIT = 2
+        private const val ENTROPY_STACKS_ON_HIT = 1
+        val TICK_DAMAGE_RATIO = ScalingEntry(0.40f, 0.50f, 0.80f)
     }
 }
 
 private class AttachedCrystalIceSpikePlugin(
     private val ship: ShipAPI,
     private val source: ShipAPI?,
+    private val sourceOwner: Int,
     hitPoint: Vector2f,
     spikeFacingDeg: Float,
     private val panelDamage: Float,
@@ -165,7 +170,8 @@ private class AttachedCrystalIceSpikePlugin(
     }
 
     private fun triggerTick(engine: CombatEngineAPI, worldPos: Vector2f, worldFacing: Float) {
-        val baseTickDamage = panelDamage * TICK_DAMAGE_RATIO
+        val ratio = DifficultyTuningImpl.valueFor(CrystalIceSpikeOnHitEffect.TICK_DAMAGE_RATIO, sourceOwner == 0).coerceAtLeast(0f)
+        val baseTickDamage = panelDamage * ratio
         val armorEquivalent = computeDoublePierceDamage(ship, worldPos, baseTickDamage)
         engine.applyDamage(
             ship,
@@ -298,7 +304,6 @@ private class AttachedCrystalIceSpikePlugin(
         private const val ATTACH_DURATION = 3.0f
         private const val TICK_INTERVAL = 1.0f
         private const val TOTAL_TICKS = 3
-        private const val TICK_DAMAGE_RATIO = 0.50f
         private const val SPIKE_LENGTH = 26f
         private const val SPIKE_WIDTH = 9f
 

@@ -17,7 +17,7 @@ object CrystalStatusMath {
     const val CHILL_HULL_ARMOR_TAKEN_PER_STACK = 0.005f
 
     const val ENTROPY_MAX_STACKS = 30
-    const val ENTROPY_DECAY_SECONDS = 2.0f
+    const val ENTROPY_DECAY_SECONDS = 1.5f
     const val ENTROPY_TIME_FLOW_PER_STACK = 0.01f
     const val ENTROPY_EXTRA_TIME_FLOW_PER_STACK = 0.02f
     const val ENTROPY_HARD_FLUX_DISSIPATION_PER_STACK = 0.04f
@@ -127,23 +127,32 @@ object CrystalWeaponMath {
 
     private const val MIN_ARMOR_DAMAGE_MULT = 0.15f
 
+    const val SHARD_TORRENT_FLAT_COST = 100f
+    const val SHARD_TORRENT_POOL_RATIO = 0.001f
+
     data class ShardTorrentShotCalc(val cost: Float, val damage: Float)
 
-    fun shardTorrentCostAndDamage(hasPlating: Boolean, maxPoolValue: Float): ShardTorrentShotCalc {
+    fun shardTorrentCostAndDamage(
+        hasPlating: Boolean,
+        maxPoolValue: Float,
+        damageMult: Float = if (hasPlating) 2.0f else 1.5f,
+    ): ShardTorrentShotCalc {
         val safeMax = maxPoolValue.coerceAtLeast(0f)
-        val cost = 50f + safeMax * 0.0005f
-        val mult = if (hasPlating) 2.0f else 1.5f
-        return ShardTorrentShotCalc(cost = cost, damage = cost * mult)
+        val cost = SHARD_TORRENT_FLAT_COST + safeMax * SHARD_TORRENT_POOL_RATIO
+        return ShardTorrentShotCalc(cost = cost, damage = cost * damageMult.coerceAtLeast(0f))
     }
 
     data class RiftLanceDetonateCalc(val triggered: Boolean, val consumedStacks: Int, val aoeEnergyDamage: Float)
 
-    fun riftIceLanceDetonate(currentChillStacks: Int, panelDamage: Float): RiftLanceDetonateCalc {
-        if (currentChillStacks < 10 || panelDamage <= 0f) {
+    fun riftIceLanceDetonate(
+        currentChillStacks: Int,
+        damagePerStack: Float = 200f,
+    ): RiftLanceDetonateCalc {
+        if (currentChillStacks < 10 || damagePerStack <= 0f) {
             return RiftLanceDetonateCalc(triggered = false, consumedStacks = 0, aoeEnergyDamage = 0f)
         }
         val consumed = floor(currentChillStacks * 0.5f).toInt().coerceAtLeast(1)
-        val damage = panelDamage * (consumed * 0.20f)
+        val damage = consumed * damagePerStack
         return RiftLanceDetonateCalc(triggered = true, consumedStacks = consumed, aoeEnergyDamage = damage)
     }
 

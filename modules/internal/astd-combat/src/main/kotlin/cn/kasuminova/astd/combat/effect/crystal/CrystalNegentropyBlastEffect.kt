@@ -1,9 +1,11 @@
 package cn.kasuminova.astd.combat.effect.crystal
 
+import cn.kasuminova.astd.api.difficulty.ScalingEntry
 import cn.kasuminova.astd.combat.effect.generic.CombatVfxBootstrap
 import cn.kasuminova.astd.combat.effect.generic.ProjectileSpecOnFireDispatcher
 import cn.kasuminova.astd.impl.combat.ExplosionStrikeImpl
 import cn.kasuminova.astd.impl.combat.FullExplosionFalloffImpl
+import cn.kasuminova.astd.impl.difficulty.DifficultyTuningImpl
 import cn.kasuminova.astd.impl.render.CrystalPalette
 import cn.kasuminova.astd.impl.render.CrystalVfxPrimitives
 import cn.kasuminova.astd.renderer.boxutil.BoxUtilCombatVfx
@@ -162,7 +164,7 @@ internal object NegentropyBlastDetonator {
 
     private const val DETONATED_KEY = "astd_hy_negentropy_blast_detonated"
     private const val BLAST_RADIUS = 260f
-    private const val AOE_DAMAGE_RATIO = 0.50f
+    val AOE_DAMAGE_RATIO = ScalingEntry(0.40f, 0.50f, 0.80f)
     private const val ENTROPY_STACKS = 3
 
     @Suppress("UNCHECKED_CAST")
@@ -182,9 +184,10 @@ internal object NegentropyBlastDetonator {
         if (detonatedOf(engine).put(projectile, true) != null) return
 
         val panel = projectile.damageAmount.coerceAtLeast(1f)
-        val aoeDamage = panel * AOE_DAMAGE_RATIO
         val source = projectile.source
         val owner = projectile.owner
+        val aoeRatio = DifficultyTuningImpl.valueFor(AOE_DAMAGE_RATIO, owner == 0).coerceAtLeast(0f)
+        val aoeDamage = panel * aoeRatio
 
         val affectedShips = IdentityHashMap<ShipAPI, Boolean>()
         if (directTarget is ShipAPI && directTarget.isAlive && !directTarget.isHulk && directTarget.owner != owner) {

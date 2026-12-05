@@ -1,6 +1,8 @@
 package cn.kasuminova.astd.combat.hullmods.crystal
 
+import cn.kasuminova.astd.api.difficulty.ScalingEntry
 import cn.kasuminova.astd.combat.hullmods.base.signedPercentOf
+import cn.kasuminova.astd.impl.difficulty.DifficultyTuningImpl
 import cn.kasuminova.astd.ui.dsl.HullmodThemes
 import cn.kasuminova.astd.ui.dsl.HullmodTone
 import cn.kasuminova.astd.ui.dsl.hl
@@ -26,9 +28,8 @@ import java.util.IdentityHashMap
 class CrystalSuperconductingVeinHullMod : BaseHullMod() {
 
     companion object {
-        const val DAMAGE_BONUS_RATIO = 1.0f
-        const val EXTRA_FLUX_RATIO = 1.0f
-        private const val DAMAGE_MULT = 1f + DAMAGE_BONUS_RATIO
+        val DAMAGE_BONUS_RATIO = ScalingEntry(0.25f, 0.50f, 1.25f)
+        const val EXTRA_FLUX_RATIO = 0.75f
         private const val MOD_ID = "astd_hy_superconducting_vein"
 
         private val THEME = HullmodThemes.CRYSTAL
@@ -57,7 +58,9 @@ class CrystalSuperconductingVeinHullMod : BaseHullMod() {
         width: Float,
         isForModSpec: Boolean,
     ) {
-        val dmgText = signedPercentOf(DAMAGE_BONUS_RATIO)
+        val isPlayer = ship == null || ship.owner == 0
+        val damageBonus = DifficultyTuningImpl.valueFor(DAMAGE_BONUS_RATIO, isPlayer)
+        val dmgText = signedPercentOf(damageBonus)
         val fluxText = signedPercentOf(EXTRA_FLUX_RATIO)
 
         tooltip.hullmodCard(width, THEME, spec?.displayName) {
@@ -84,6 +87,8 @@ class CrystalSuperconductingVeinHullMod : BaseHullMod() {
                 hl(dmgText, HullmodTone.POSITIVE),
                 hl(fluxText, HullmodTone.RED),
             )
+            spacer(6f)
+            para("ui.hullmod.export.difficulty_note", hl("难度系数", HullmodTone.DEFAULT))
         }
     }
 
@@ -111,7 +116,8 @@ class CrystalSuperconductingVeinHullMod : BaseHullMod() {
                 else -> null
             }
             if (!isLargeSlotWeapon(weapon)) return null
-            damage?.modifier?.modifyMult(MOD_ID, DAMAGE_MULT)
+            val dmgBonus = DifficultyTuningImpl.valueFor(DAMAGE_BONUS_RATIO, ship.owner == 0).coerceAtLeast(0f)
+            damage?.modifier?.modifyMult(MOD_ID, 1f + dmgBonus)
             return MOD_ID
         }
 

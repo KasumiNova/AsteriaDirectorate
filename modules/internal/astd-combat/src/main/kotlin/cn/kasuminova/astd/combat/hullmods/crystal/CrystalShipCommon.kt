@@ -1,5 +1,6 @@
 package cn.kasuminova.astd.combat.hullmods.crystal
 
+import cn.kasuminova.astd.combat.hullmods.arc.ASTDArmorDamageReduction
 import cn.kasuminova.astd.renderer.crystal.CrystalShipLayerPaths
 import cn.kasuminova.astd.renderer.crystal.CrystalShipRenderer
 import cn.kasuminova.astd.renderer.crystal.CrystalShipVisualState
@@ -34,9 +35,30 @@ object CrystalShipIds {
     const val DATA_PLATING_MAX_MULT = "astd_crystal_plating_max_mult"
     const val DATA_PLATING_ARMOR_FRACTION = "astd_crystal_plating_armor_fraction"
     const val DATA_FORCE_CONDENSED_FLAG = "astd_crystal_force_condensed"
+    const val DATA_LATTICE_LOCK_REMAINING = "astd_crystal_lattice_lock_remaining"
 
     const val AI_CORE_ID_PREFIX = "astd_hy_core_"
 }
+
+enum class LatticeShiftPhase {
+    IDLE,
+    IN,
+    ACTIVE,
+    OUT,
+    COOLDOWN,
+}
+
+data class LatticeShiftLockState(
+    var initialized: Boolean = false,
+    var lastPhase: LatticeShiftPhase = LatticeShiftPhase.IDLE,
+    var lockRemaining: Float = 0f,
+)
+
+data class LatticeShiftLockStep(
+    val blockToggle: Boolean,
+    val blockActiveVent: Boolean,
+    val lockRemaining: Float,
+)
 
 data class PlatingHitResult(
     val platingConsumed: Float,
@@ -83,12 +105,17 @@ object CrystalShipMath {
     const val PLATING_REGEN_DECAY_START = 0.25f
     const val PLATING_REGEN_DECAY_END = 0.75f
     const val PLATING_REGEN_SOFT_FLUX_PER_POINT = 2.0f
-    const val OVERLOAD_CONVERT_MIN_FLUX_LEVEL = 0.50f
+    const val PLATING_BASE_ARMOR_FRACTION = 0.05f
 
     const val CONDENSED_DAMAGE_MULT = 0.80f
-    const val CONDENSED_REGEN_MULT = 1.50f
-    const val PRECIPITATE_DAMAGE_MULT = 1.25f
-    const val PRECIPITATE_REGEN_MULT = 0.0f
+    const val CONDENSED_REGEN_MULT = 1.0f
+    const val CONDENSED_FLUX_DISSIPATION_BONUS = 40f
+    const val PRECIPITATE_DAMAGE_MULT = 1.0f
+    const val PRECIPITATE_REGEN_MULT = 0.50f
+    const val PRECIPITATE_FLUX_REDUCTION = 0.40f
+    const val PRECIPITATE_ROF_BONUS = 20f
+    const val PRECIPITATE_MOBILITY_BONUS = 25f
+    const val LATTICE_STATE_LOCK_SECONDS = 2.0f
 
     fun platingRegenFluxFactor(fluxLevel: Float): Float {
         val f = fluxLevel.coerceIn(0f, 1f)
@@ -117,6 +144,10 @@ object CrystalShipMath {
         conversionEff: Float,
         stanceDamageMult: Float,
         platingArmorValue: Float = 0f,
+        hitStrength: Float? = null,
+        effectiveArmorMult: Float = 1f,
+        maxArmorDamageReduction: Float = 0.85f,
+        damageTakenMult: Float = 1f,
     ): PlatingHitResult {
         if (currentPlating <= 0f || maxPlating <= 0f) {
             return PlatingHitResult(0f, 0f, 1f, 1f, 0f)
@@ -130,22 +161,24 @@ object CrystalShipMath {
         val typeEff = if (damageType == DamageType.FRAGMENTATION) fragAbsorbEff else baseAbsorbEff
         val safeDamage = incomingDamage.coerceAtLeast(0f)
         val safeEmp = incomingEmp.coerceAtLeast(0f)
+        val safeTakenMult = if (damageTakenMult.isFinite()) damageTakenMult.coerceAtLeast(0f) else 1f
 
-        // 配置了等效护甲比例时，按护甲公式缩放镀层承伤
         val armorScale = if (platingArmorValue > 0f && safeDamage > 0f) {
-            val hitStrength = when (damageType) {
-                DamageType.HIGH_EXPLOSIVE -> safeDamage * 2f
-                DamageType.KINETIC -> safeDamage * 0.5f
-                DamageType.FRAGMENTATION -> safeDamage * 0.25f
-                else -> safeDamage
-            }
-            (hitStrength / (hitStrength + platingArmorValue)).coerceIn(0.15f, 1f)
+            val effectiveHit = hitStrength ?: ASTDArmorDamageReduction.hitStrength(damageType, safeDamage, isBeam = false)
+            ASTDArmorDamageReduction.compute(
+                damageAmount = safeDamage,
+                hitStrength = effectiveHit,
+                armorValue = platingArmorValue,
+                minArmorValue = platingArmorValue,
+                effectiveArmorMult = effectiveArmorMult,
+                maxArmorDamageReduction = maxArmorDamageReduction,
+            ).damageMultiplier
         } else {
             1f
         }
 
         val targetAbsorbDmg = safeDamage * absorbFrac
-        val platingNeedForDmg = targetAbsorbDmg * typeEff * stanceDamageMult * armorScale
+        val platingNeedForDmg = targetAbsorbDmg * typeEff * stanceDamageMult * armorScale * safeTakenMult
         val targetAbsorbEmp = safeEmp * absorbFrac
         val platingNeedForEmp = targetAbsorbEmp * empAbsorbEff * stanceDamageMult
         val totalNeed = platingNeedForDmg + platingNeedForEmp
@@ -193,6 +226,51 @@ object CrystalShipMath {
             restoreAmount = actualRestore,
             platingConsumed = consumed,
             hardFluxAdded = consumed * conversionEff.coerceAtLeast(0f),
+        )
+    }
+
+    fun advanceLatticeShiftLock(
+        state: LatticeShiftLockState,
+        phase: LatticeShiftPhase,
+        isOverloadedOrVenting: Boolean,
+        dt: Float,
+    ): LatticeShiftLockStep {
+        val safeDt = dt.coerceAtLeast(0f)
+        if (!state.initialized) {
+            state.initialized = true
+            state.lastPhase = phase
+            state.lockRemaining = 0f
+            return LatticeShiftLockStep(blockToggle = false, blockActiveVent = false, lockRemaining = 0f)
+        }
+
+        val enteredPrecipitate = phase == LatticeShiftPhase.ACTIVE && state.lastPhase != LatticeShiftPhase.ACTIVE
+        val returnedToCondensed = (phase == LatticeShiftPhase.COOLDOWN || phase == LatticeShiftPhase.IDLE) &&
+            (state.lastPhase == LatticeShiftPhase.OUT || state.lastPhase == LatticeShiftPhase.ACTIVE || state.lastPhase == LatticeShiftPhase.IN)
+
+        if (enteredPrecipitate || returnedToCondensed) {
+            state.lockRemaining = LATTICE_STATE_LOCK_SECONDS
+        } else if (state.lockRemaining > 0f && phase != LatticeShiftPhase.IN && phase != LatticeShiftPhase.OUT) {
+            state.lockRemaining = (state.lockRemaining - safeDt).coerceAtLeast(0f)
+        }
+        state.lastPhase = phase
+
+        if (isOverloadedOrVenting) {
+            if (phase == LatticeShiftPhase.ACTIVE || phase == LatticeShiftPhase.IN) {
+                state.lockRemaining = 0f
+            }
+            return LatticeShiftLockStep(
+                blockToggle = false,
+                blockActiveVent = false,
+                lockRemaining = state.lockRemaining,
+            )
+        }
+
+        val inTransition = phase == LatticeShiftPhase.IN || phase == LatticeShiftPhase.OUT
+        val locked = inTransition || state.lockRemaining > 0f
+        return LatticeShiftLockStep(
+            blockToggle = locked,
+            blockActiveVent = locked,
+            lockRemaining = state.lockRemaining,
         )
     }
 

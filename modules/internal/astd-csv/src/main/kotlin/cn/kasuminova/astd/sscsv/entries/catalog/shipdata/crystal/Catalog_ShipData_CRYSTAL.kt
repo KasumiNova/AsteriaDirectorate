@@ -13,8 +13,8 @@ object Ship_astd_hy_101 : ShipDataEntry() {
     override val fleetPts: Int = 18
     override val hitpoints: Int = 1500
     override val armorRating: Int = 600
-    override val maxFlux: Int = 4500
-    override val fluxDissipation: Int = 450
+    override val maxFlux: Int = 6000
+    override val fluxDissipation: Int = 600
     override val ordnancePoints: Int = 85
     override val maxSpeed: Int = 145
     override val acceleration: Int = 145
@@ -57,8 +57,8 @@ object Ship_astd_hy_102 : ShipDataEntry() {
     override val fleetPts: Int = 24
     override val hitpoints: Int = 2500
     override val armorRating: Int = 1000
-    override val maxFlux: Int = 7800
-    override val fluxDissipation: Int = 780
+    override val maxFlux: Int = 8000
+    override val fluxDissipation: Int = 800
     override val ordnancePoints: Int = 140
     override val maxSpeed: Int = 90
     override val acceleration: Int = 75

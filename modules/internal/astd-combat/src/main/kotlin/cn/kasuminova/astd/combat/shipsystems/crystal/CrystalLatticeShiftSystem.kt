@@ -5,6 +5,8 @@ import cn.kasuminova.astd.combat.hullmods.crystal.CrystalHeteroPlatingHullMod
 import cn.kasuminova.astd.combat.hullmods.crystal.CrystalShipIds
 import cn.kasuminova.astd.combat.hullmods.crystal.CrystalShipMath
 import cn.kasuminova.astd.combat.hullmods.crystal.CrystalShipVisualBridge
+import cn.kasuminova.astd.combat.hullmods.crystal.LatticeShiftLockState
+import cn.kasuminova.astd.combat.hullmods.crystal.LatticeShiftPhase
 import cn.kasuminova.astd.internal.i18n.I18n
 import com.fs.starfarer.api.Global
 import com.fs.starfarer.api.combat.CombatEngineAPI
@@ -18,10 +20,13 @@ import com.fs.starfarer.api.impl.combat.BaseShipSystemScript
 import com.fs.starfarer.api.plugins.ShipSystemStatsScript
 import org.lazywizard.lazylib.MathUtils
 import org.lwjgl.util.vector.Vector2f
+import java.util.Locale
 
 class CrystalLatticeShiftStats : BaseShipSystemScript() {
 
     private var lastWasPrecipitate: Boolean = false
+    private val lockState = LatticeShiftLockState()
+    private var lastElapsed: Float = -1f
 
     override fun apply(
         stats: MutableShipStatsAPI,
@@ -32,13 +37,38 @@ class CrystalLatticeShiftStats : BaseShipSystemScript() {
         val ship = stats.entity as? ShipAPI ?: return
         val engine = Global.getCombatEngine() ?: return
         val cloak = ship.phaseCloak
+        val tracker = ship.fluxTracker
 
         val forceCondensed = ship.customData[CrystalShipIds.DATA_FORCE_CONDENSED_FLAG] as? Boolean ?: false
-        if (forceCondensed || ship.fluxTracker.isVenting) {
+        val isOverloadedOrVenting = tracker.isOverloadedOrVenting
+        if (forceCondensed || isOverloadedOrVenting) {
             if (forceCondensed) ship.removeCustomData(CrystalShipIds.DATA_FORCE_CONDENSED_FLAG)
             if (cloak != null && (cloak.isOn || cloak.isActive)) {
                 cloak.deactivate()
             }
+        }
+
+        val now = engine.getTotalElapsedTime(false)
+        val shipDt = if (!engine.isPaused && lastElapsed >= 0f && now > lastElapsed) {
+            ((now - lastElapsed) * ship.mutableStats.timeMult.modifiedValue.coerceAtLeast(0.05f)).coerceAtMost(0.25f)
+        } else {
+            0f
+        }
+        lastElapsed = now
+
+        val phase = resolvePhase(cloak, state)
+        val lockStep = CrystalShipMath.advanceLatticeShiftLock(
+            state = lockState,
+            phase = phase,
+            isOverloadedOrVenting = isOverloadedOrVenting,
+            dt = shipDt,
+        )
+        ship.setCustomData(CrystalShipIds.DATA_LATTICE_LOCK_REMAINING, lockStep.lockRemaining)
+        if (lockStep.blockToggle) {
+            ship.blockCommandForOneFrame(ShipCommand.TOGGLE_SHIELD_OR_PHASE_CLOAK)
+        }
+        if (lockStep.blockActiveVent) {
+            ship.blockCommandForOneFrame(ShipCommand.VENT_FLUX)
         }
 
         val blend = when (state) {
@@ -47,16 +77,22 @@ class CrystalLatticeShiftStats : BaseShipSystemScript() {
         }
         val precipitateNow = state == ShipSystemStatsScript.State.IN || state == ShipSystemStatsScript.State.ACTIVE
 
-        // 析出态与凝晶态平滑过渡插值
         val dmgMult = lerp(CrystalShipMath.CONDENSED_DAMAGE_MULT, CrystalShipMath.PRECIPITATE_DAMAGE_MULT, blend)
         val regenMult = lerp(CrystalShipMath.CONDENSED_REGEN_MULT, CrystalShipMath.PRECIPITATE_REGEN_MULT, blend)
         ship.setCustomData(CrystalShipIds.DATA_STANCE_DAMAGE_MULT, dmgMult)
         ship.setCustomData(CrystalShipIds.DATA_STANCE_REGEN_MULT, regenMult)
 
+        val condensedWeight = (1f - blend).coerceIn(0f, 1f)
+        if (condensedWeight > 0.001f) {
+            stats.fluxDissipation.modifyPercent(id, CrystalShipMath.CONDENSED_FLUX_DISSIPATION_BONUS * condensedWeight)
+        } else {
+            stats.fluxDissipation.unmodifyPercent(id)
+        }
+
         if (blend > 0.001f) {
-            val fluxMult = 1f - 0.40f * blend
-            val rofBonus = 25f * blend
-            val mobBonus = 20f * blend
+            val fluxMult = 1f - CrystalShipMath.PRECIPITATE_FLUX_REDUCTION * blend
+            val rofBonus = CrystalShipMath.PRECIPITATE_ROF_BONUS * blend
+            val mobBonus = CrystalShipMath.PRECIPITATE_MOBILITY_BONUS * blend
             stats.ballisticWeaponFluxCostMod.modifyMult(id, fluxMult)
             stats.energyWeaponFluxCostMod.modifyMult(id, fluxMult)
             stats.missileWeaponFluxCostMod.modifyMult(id, fluxMult)
@@ -81,31 +117,59 @@ class CrystalLatticeShiftStats : BaseShipSystemScript() {
 
         if (ship == engine.playerShip) {
             val icon = cloak?.specAPI?.iconSpriteName ?: "graphics/icons/hullsys/astd_hy_lattice_shift.png"
-            if (blend >= 0.5f) {
-                engine.maintainStatusForPlayerShip(
-                    STATUS_KEY,
-                    icon,
-                    I18n[I18n.Categories.MOD, "system.crystal_lattice_shift.precipitate.title"],
-                    I18n.t(I18n.Categories.MOD, "system.crystal_lattice_shift.precipitate.desc"),
-                    false,
-                )
+            val titleKey = if (blend >= 0.5f) {
+                "system.crystal_lattice_shift.precipitate.title"
             } else {
-                engine.maintainStatusForPlayerShip(
-                    STATUS_KEY,
-                    icon,
-                    I18n[I18n.Categories.MOD, "system.crystal_lattice_shift.condensed.title"],
-                    I18n.t(I18n.Categories.MOD, "system.crystal_lattice_shift.condensed.desc"),
-                    false,
-                )
+                "system.crystal_lattice_shift.condensed.title"
             }
+            val descText = when {
+                lockStep.blockActiveVent && lockStep.lockRemaining > 0.01f -> {
+                    val secText = String.format(Locale.ROOT, "%.1f", lockStep.lockRemaining)
+                    val lockedKey = if (blend >= 0.5f) {
+                        "system.crystal_lattice_shift.precipitate.desc_locked"
+                    } else {
+                        "system.crystal_lattice_shift.condensed.desc_locked"
+                    }
+                    I18n.t(I18n.Categories.MOD, lockedKey, "sec" to secText)
+                }
+                lockStep.blockActiveVent -> {
+                    val transKey = if (blend >= 0.5f) {
+                        "system.crystal_lattice_shift.precipitate.desc_transition"
+                    } else {
+                        "system.crystal_lattice_shift.condensed.desc_transition"
+                    }
+                    I18n.t(I18n.Categories.MOD, transKey)
+                }
+                else -> {
+                    val baseKey = if (blend >= 0.5f) {
+                        "system.crystal_lattice_shift.precipitate.desc"
+                    } else {
+                        "system.crystal_lattice_shift.condensed.desc"
+                    }
+                    I18n.t(I18n.Categories.MOD, baseKey)
+                }
+            }
+            engine.maintainStatusForPlayerShip(
+                STATUS_KEY,
+                icon,
+                I18n[I18n.Categories.MOD, titleKey],
+                descText,
+                false,
+            )
         }
     }
 
     override fun unapply(stats: MutableShipStatsAPI, id: String) {
+        stats.fluxDissipation.unmodifyPercent(id)
         unmodifyOffenseStats(stats, id)
         val ship = stats.entity as? ShipAPI ?: return
         ship.setCustomData(CrystalShipIds.DATA_STANCE_DAMAGE_MULT, CrystalShipMath.CONDENSED_DAMAGE_MULT)
         ship.setCustomData(CrystalShipIds.DATA_STANCE_REGEN_MULT, CrystalShipMath.CONDENSED_REGEN_MULT)
+        ship.removeCustomData(CrystalShipIds.DATA_LATTICE_LOCK_REMAINING)
+        lockState.initialized = false
+        lockState.lastPhase = LatticeShiftPhase.IDLE
+        lockState.lockRemaining = 0f
+        lastElapsed = -1f
     }
 
     override fun getStatusData(index: Int, state: ShipSystemStatsScript.State, effectLevel: Float): ShipSystemStatsScript.StatusData? {
@@ -120,6 +184,24 @@ class CrystalLatticeShiftStats : BaseShipSystemScript() {
                 I18n[I18n.Categories.MOD, "system.crystal_lattice_shift.status.condensed"],
                 false,
             )
+        }
+    }
+
+    private fun resolvePhase(cloak: ShipSystemAPI?, state: ShipSystemStatsScript.State): LatticeShiftPhase {
+        val sysState = cloak?.state
+        return when (sysState) {
+            ShipSystemAPI.SystemState.IN -> LatticeShiftPhase.IN
+            ShipSystemAPI.SystemState.ACTIVE -> LatticeShiftPhase.ACTIVE
+            ShipSystemAPI.SystemState.OUT -> LatticeShiftPhase.OUT
+            ShipSystemAPI.SystemState.COOLDOWN -> LatticeShiftPhase.COOLDOWN
+            ShipSystemAPI.SystemState.IDLE -> LatticeShiftPhase.IDLE
+            null -> when (state) {
+                ShipSystemStatsScript.State.IN -> LatticeShiftPhase.IN
+                ShipSystemStatsScript.State.ACTIVE -> LatticeShiftPhase.ACTIVE
+                ShipSystemStatsScript.State.OUT -> LatticeShiftPhase.OUT
+                ShipSystemStatsScript.State.COOLDOWN -> LatticeShiftPhase.COOLDOWN
+                ShipSystemStatsScript.State.IDLE -> LatticeShiftPhase.IDLE
+            }
         }
     }
 
@@ -179,6 +261,10 @@ class CrystalLatticeShiftAI : ShipSystemAIScript {
         if (evalTimer < 0.20f) return
         evalTimer = 0f
 
+        val lockRem = (s.customData[CrystalShipIds.DATA_LATTICE_LOCK_REMAINING] as? Float) ?: 0f
+        if (lockRem > 0.01f) return
+        if (sys.state == ShipSystemAPI.SystemState.IN || sys.state == ShipSystemAPI.SystemState.OUT) return
+
         val plating = CrystalPlatingAccess.stateOf(s)
         val platingRatio = if (plating != null && plating.maxPlating > 1f) {
             (plating.currentPlating / plating.maxPlating).coerceIn(0f, 1f)
@@ -188,7 +274,6 @@ class CrystalLatticeShiftAI : ShipSystemAIScript {
         val recentDrop = (plating as? CrystalHeteroPlatingHullMod.PlatingRuntimeListener)?.recentDropRatio() ?: 0f
         val engaged = target != null && target.isAlive && !target.isHulk &&
             MathUtils.getDistance(s, target) <= 1350f
-        if (sys.state == ShipSystemAPI.SystemState.IN || sys.state == ShipSystemAPI.SystemState.OUT) return
 
         val currentlyOn = sys.isOn
 

@@ -1,7 +1,9 @@
 package cn.kasuminova.astd.combat.effect.crystal
 
+import cn.kasuminova.astd.api.difficulty.ScalingEntry
 import cn.kasuminova.astd.impl.combat.DcrDamageAttribution
 import cn.kasuminova.astd.impl.combat.ExplosionStrikeImpl
+import cn.kasuminova.astd.impl.difficulty.DifficultyTuningImpl
 import cn.kasuminova.astd.impl.render.CrystalPalette
 import cn.kasuminova.astd.impl.render.CrystalVfxPrimitives
 import cn.kasuminova.astd.renderer.boxutil.BoxUtilCombatVfx
@@ -55,11 +57,18 @@ class CrystalGlacialCutterBeamEffect : BeamEffectPlugin {
             pendingFragTime = 0f
             return
         }
-        val fullPanelDamage = beam.weapon?.damage?.damage?.coerceAtLeast(1f) ?: PANEL_BURST_DAMAGE
+        val sourceOwner = beam.source?.owner
+        val isHostile = sourceOwner == null || target.owner != sourceOwner
+        if (!isHostile) {
+            pendingFragTime = 0f
+            return
+        }
+        val fullPanelDamage = beam.weapon?.damage?.damage?.let { it * BURST_DURATION }?.coerceAtLeast(1f) ?: PANEL_BURST_DAMAGE
+        val extraFragRatio = DifficultyTuningImpl.valueFor(EXTRA_FRAG_RATIO, (beam.source?.owner ?: 1) == 0).coerceAtLeast(0f)
         pendingFragTime += amount
 
         if (beam.didDamageThisFrame()) {
-            val frameFragDamage = fullPanelDamage * (pendingFragTime / BURST_DURATION).coerceAtMost(0.35f)
+            val frameFragDamage = fullPanelDamage * extraFragRatio * (pendingFragTime / BURST_DURATION).coerceAtMost(0.35f)
             pendingFragTime = 0f
             if (frameFragDamage > 0f) {
                 val shieldHit = target is ShipAPI && ExplosionStrikeImpl.shieldCovers(target, beam.to)
@@ -141,9 +150,10 @@ class CrystalGlacialCutterBeamEffect : BeamEffectPlugin {
     }
 
     companion object {
+        val EXTRA_FRAG_RATIO = ScalingEntry(0.75f, 1.00f, 1.75f)
         private const val PANEL_BURST_DAMAGE = 1600f
-        private const val BURST_DURATION = 1.0f
-        private const val MAX_CHILL_PER_BURST = 10
+        private const val BURST_DURATION = 1.5f
+        private const val MAX_CHILL_PER_BURST = 8
         private const val CHILL_STEP_SECONDS = BURST_DURATION / MAX_CHILL_PER_BURST
     }
 }

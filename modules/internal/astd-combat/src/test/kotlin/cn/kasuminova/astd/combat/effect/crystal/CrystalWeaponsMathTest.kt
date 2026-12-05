@@ -61,29 +61,33 @@ class CrystalWeaponsMathTest {
 
     @Test
     fun shardTorrentCostAndDamageDiffersBetweenPlatingAndHull() {
-        val plating = CrystalWeaponMath.shardTorrentCostAndDamage(hasPlating = true, maxPoolValue = 20000f)
-        assertEquals(60f, plating.cost, 1e-4f)
-        assertEquals(120f, plating.damage, 1e-4f)
+        val plating = CrystalWeaponMath.shardTorrentCostAndDamage(hasPlating = true, maxPoolValue = 20000f, damageMult = 2.0f)
+        assertEquals(120f, plating.cost, 1e-4f)
+        assertEquals(240f, plating.damage, 1e-4f)
 
-        val hull = CrystalWeaponMath.shardTorrentCostAndDamage(hasPlating = false, maxPoolValue = 20000f)
-        assertEquals(60f, hull.cost, 1e-4f)
-        assertEquals(90f, hull.damage, 1e-4f)
+        val hull = CrystalWeaponMath.shardTorrentCostAndDamage(hasPlating = false, maxPoolValue = 20000f, damageMult = 1.5f)
+        assertEquals(120f, hull.cost, 1e-4f)
+        assertEquals(180f, hull.damage, 1e-4f)
+
+        val scaled = CrystalWeaponMath.shardTorrentCostAndDamage(hasPlating = true, maxPoolValue = 10000f, damageMult = 2.75f)
+        assertEquals(110f, scaled.cost, 1e-4f)
+        assertEquals(302.5f, scaled.damage, 1e-4f)
     }
 
     @Test
     fun riftIceLanceDetonatesAtTenOrMoreChillStacksWithFloorHalf() {
-        val below = CrystalWeaponMath.riftIceLanceDetonate(9, 2000f)
+        val below = CrystalWeaponMath.riftIceLanceDetonate(9, 200f)
         assertFalse(below.triggered)
         assertEquals(0, below.consumedStacks)
 
-        val odd = CrystalWeaponMath.riftIceLanceDetonate(15, 2000f)
+        val odd = CrystalWeaponMath.riftIceLanceDetonate(15, 200f)
         assertTrue(odd.triggered)
         assertEquals(7, odd.consumedStacks)
-        assertEquals(2800f, odd.aoeEnergyDamage, 1e-3f)
+        assertEquals(1400f, odd.aoeEnergyDamage, 1e-3f)
 
-        val max = CrystalWeaponMath.riftIceLanceDetonate(50, 2000f)
+        val max = CrystalWeaponMath.riftIceLanceDetonate(50, 275f)
         assertEquals(25, max.consumedStacks)
-        assertEquals(10000f, max.aoeEnergyDamage, 1e-3f)
+        assertEquals(6875f, max.aoeEnergyDamage, 1e-3f)
     }
 
     @Test
