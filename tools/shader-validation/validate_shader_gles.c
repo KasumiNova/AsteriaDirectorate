@@ -71,8 +71,6 @@ static const UniformSpec UNIFORM_SPECS[] = {
     {"u_hit3", 4, {0.50f, 0.50f, 1.0f, 0.0f}},
     {"u_hit4", 4, {0.50f, 0.50f, 1.0f, 0.0f}},
     {"u_hit5", 4, {0.50f, 0.50f, 1.0f, 0.0f}},
-    {"u_barState", 4, {0.68f, 0.84f, 0.35f, 0.0f}},
-    {"u_barFx", 4, {0.75f, 0.25f, 0.0f, 1.0f}},
 };
 
 typedef struct {

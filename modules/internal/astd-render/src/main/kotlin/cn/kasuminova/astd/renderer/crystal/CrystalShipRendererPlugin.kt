@@ -634,17 +634,15 @@ object CrystalShipRenderer {
     ) : BaseEveryFrameCombatPlugin() {
 
         private val tracked = IdentityHashMap<ShipAPI, TrackedEntry>()
-        private val barQuadRenderer = ShaderQuadRenderer()
-        private var barProgram: Int = 0
-        private var barShaderFailed: Boolean = false
-        private var uiTime: Float = 0f
+        private val platingBarRenderer = CrystalPlatingStatusBarRenderer()
+        @Volatile
+        private var stateSnapshot: List<CrystalShipVisualState> = emptyList()
 
         init {
             hullLayerPlugin.onCleanupCallback = {
-                ShaderCompatibility.deleteProgram(barProgram)
-                barProgram = 0
-                barQuadRenderer.cleanup()
+                platingBarRenderer.cleanup()
                 plumeLayerPlugin.entriesSnapshot = emptyList()
+                stateSnapshot = emptyList()
                 tracked.clear()
             }
         }
@@ -655,18 +653,20 @@ object CrystalShipRenderer {
             syncEngineSlots(entry)
             suppressVanillaEngines(entry)
             tracked[ship] = entry
+            refreshSnapshots()
         }
 
         override fun advance(amount: Float, events: MutableList<InputEventAPI>?) {
             if (tracked.isEmpty()) {
-                hullLayerPlugin.entriesSnapshot = emptyList()
-                plumeLayerPlugin.entriesSnapshot = emptyList()
+                if (stateSnapshot.isNotEmpty()) {
+                    hullLayerPlugin.entriesSnapshot = emptyList()
+                    plumeLayerPlugin.entriesSnapshot = emptyList()
+                    stateSnapshot = emptyList()
+                }
                 return
             }
             val paused = engine.isPaused
-            if (!paused && amount > 0f) {
-                uiTime += amount
-            }
+            var membershipChanged = false
 
             val it = tracked.entries.iterator()
             while (it.hasNext()) {
@@ -677,6 +677,7 @@ object CrystalShipRenderer {
                         spawnHulkShatter(ship, entry.state)
                     }
                     it.remove()
+                    membershipChanged = true
                     continue
                 }
                 if (!paused) {
@@ -685,9 +686,22 @@ object CrystalShipRenderer {
                 }
                 advanceEngines(entry, amount, paused)
             }
+            if (membershipChanged) {
+                refreshSnapshots()
+            }
+        }
+
+        private fun refreshSnapshots() {
+            if (tracked.isEmpty()) {
+                hullLayerPlugin.entriesSnapshot = emptyList()
+                plumeLayerPlugin.entriesSnapshot = emptyList()
+                stateSnapshot = emptyList()
+                return
+            }
             val snapshot = tracked.values.toList()
             hullLayerPlugin.entriesSnapshot = snapshot
             plumeLayerPlugin.entriesSnapshot = snapshot
+            stateSnapshot = snapshot.map { it.state }
         }
 
         private fun syncEngineSlots(entry: TrackedEntry) {
@@ -855,85 +869,7 @@ object CrystalShipRenderer {
         }
 
         override fun renderInUICoords(viewport: ViewportAPI) {
-            if (barShaderFailed || !engine.isUIShowingHUD || tracked.isEmpty()) return
-            val commandAlpha = (1f - (engine.combatUI?.commandUIOpacity ?: 0f)).coerceIn(0f, 1f)
-            val dialogMult = if (engine.isUIShowingDialog) 0.33f else 1f
-            val uiAlpha = (commandAlpha * dialogMult * viewport.alphaMult).coerceIn(0f, 1f)
-            if (uiAlpha <= 0.01f) return
-            if (!ensureBarProgram()) return
-
-            val screenW = Global.getSettings().screenWidth
-            val screenH = Global.getSettings().screenHeight
-            val clip = ShaderClip.ui(screenW, screenH)
-            val viewMult = viewport.viewMult.coerceAtLeast(0.05f)
-
-            ShaderGlState.withSavedState {
-                GL11.glDisable(GL11.GL_CULL_FACE)
-                GL11.glEnable(GL11.GL_BLEND)
-                GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA)
-                ShaderGlState.useProgram(barProgram)
-                ShaderCompatibility.uploadClip(barProgram, clip)
-                GL20.glUniform1f(ShaderCompatibility.uniformLocation(barProgram, "u_time"), uiTime)
-
-                for (entry in tracked.values) {
-                    val ship = entry.ship
-                    val state = entry.state
-                    if (!state.hasPlating || ship.isFighter || ship.isHulk || !ship.isAlive) continue
-                    if (!viewport.isNearViewport(ship.location, ship.collisionRadius + 120f)) continue
-                    drawPlatingBar(viewport, ship, state, viewMult, uiAlpha)
-                }
-            }
-        }
-
-        private fun drawPlatingBar(
-            viewport: ViewportAPI,
-            ship: ShipAPI,
-            state: CrystalShipVisualState,
-            viewMult: Float,
-            uiAlpha: Float,
-        ) {
-            val baseW = when (ship.hullSize) {
-                ShipAPI.HullSize.CAPITAL_SHIP -> 132f
-                ShipAPI.HullSize.CRUISER -> 104f
-                ShipAPI.HullSize.DESTROYER -> 90f
-                else -> 76f
-            }
-            val barW = (baseW / viewMult.coerceIn(0.65f, 2.2f)).coerceIn(52f, 150f)
-            val barH = when (ship.hullSize) {
-                ShipAPI.HullSize.CAPITAL_SHIP -> 16f
-                ShipAPI.HullSize.CRUISER -> 14f
-                ShipAPI.HullSize.DESTROYER -> 13f
-                else -> 12f
-            }
-
-            val sx = viewport.convertWorldXtoScreenX(ship.location.x)
-            val sy = viewport.convertWorldYtoScreenY(ship.location.y)
-            val yOffset = (ship.collisionRadius / viewMult) + 18f
-            val shakeX = if (state.barHitShake > 0.02f) {
-                (sin(uiTime * 68f) * 3.2f * state.barHitShake)
-            } else {
-                0f
-            }
-
-            val x = (sx - barW * 0.5f + shakeX).toInt().toFloat()
-            val y = (sy + yOffset).toInt().toFloat()
-
-            GL20.glUniform2f(ShaderCompatibility.uniformLocation(barProgram, "u_resolution"), barW, barH)
-            GL20.glUniform4f(
-                ShaderCompatibility.uniformLocation(barProgram, "u_barState"),
-                state.platingRatio,
-                state.barTrailRatio,
-                state.stanceBlend,
-                state.ventLevel,
-            )
-            GL20.glUniform4f(
-                ShaderCompatibility.uniformLocation(barProgram, "u_barFx"),
-                state.regenActivity,
-                state.reforgeFlash,
-                state.barBreakFlash,
-                uiAlpha,
-            )
-            barQuadRenderer.draw(x, y, barW, barH)
+            platingBarRenderer.render(engine, viewport, stateSnapshot)
         }
 
         private fun advanceBoxUtilAccents(entry: TrackedEntry, amount: Float) {
@@ -1091,21 +1027,6 @@ object CrystalShipRenderer {
                 ship.location.x + offX * c - offY * s,
                 ship.location.y + offX * s + offY * c,
             )
-        }
-
-        private fun ensureBarProgram(): Boolean {
-            if (barProgram != 0) return true
-            return try {
-                barProgram = ShaderCompatibility.compileProgram(
-                    "astd_crystal_plating_bar",
-                    CrystalShipShaders.FRAGMENT_CRYSTAL_PLATING_BAR,
-                )
-                true
-            } catch (t: Throwable) {
-                barShaderFailed = true
-                log.warn("[ASTD] 寒曜镀层血条着色器编译失败，停用血条层", t)
-                false
-            }
         }
     }
 }

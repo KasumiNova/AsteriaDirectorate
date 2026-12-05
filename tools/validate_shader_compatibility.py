@@ -157,14 +157,6 @@ FRAGMENT_SPECS = (
         constant="FRAGMENT_CRYSTAL_HEX_PLATING",
         stage="frag",
     ),
-    ShaderSpec(
-        slug="crystal_plating_bar",
-        display_name="CrystalShipShaders.PLATING_BAR",
-        path=REPO_ROOT
-        / "modules/internal/astd-render/src/main/kotlin/cn/kasuminova/astd/renderer/shader/crystal/CrystalShipShaders.kt",
-        constant="FRAGMENT_CRYSTAL_PLATING_BAR",
-        stage="frag",
-    ),
 )
 
 

@@ -59,13 +59,7 @@ class CrystalShipVisualState(
     var weaponPulse: Float = 0f
     var systemLevel: Float = 0f
     var breakEventCount: Int = 0
-    var reforgeFlash: Float = 0f
     var reforgeProgress: Float = 1f
-
-    var barTrailRatio: Float = 1f
-    var barTrailHold: Float = 0f
-    var barHitShake: Float = 0f
-    var barBreakFlash: Float = 0f
 
     val hitRipples: Array<CrystalPlatingHitRipple> = Array(HIT_RIPPLE_SLOTS) { CrystalPlatingHitRipple() }
     private var rippleSpawnCooldown: Float = 0f
@@ -94,30 +88,18 @@ class CrystalShipVisualState(
     }
 
     fun syncPlating(current: Float, max: Float, regenerating: Boolean) {
-        hasPlating = max > 0f
-        maxPlating = max.coerceAtLeast(0f)
-        val ratio = if (max > 0f) (current / max).coerceIn(0f, 1f) else 0f
-        val delta = lastPlatingRatio - ratio
-
-        if (delta > 0.002f) {
-            if (barTrailRatio < lastPlatingRatio) {
-                barTrailRatio = lastPlatingRatio
-            }
-            barTrailHold = 0.16f
-            barHitShake = (barHitShake + (delta * 8f).coerceAtMost(0.9f)).coerceAtMost(1f)
-        } else if (ratio > barTrailRatio) {
-            barTrailRatio = ratio
-        }
+        val safeMax = if (max.isFinite() && max > 0f) max else 0f
+        hasPlating = safeMax > 0f
+        maxPlating = safeMax
+        val rawRatio = if (safeMax > 0f && current.isFinite()) current / safeMax else 0f
+        val ratio = rawRatio.coerceIn(0f, 1f)
 
         if (lastPlatingRatio > 0.001f && ratio <= 0.001f) {
             breakEventCount += 1
             wasBroken = true
             reforgeProgress = 0f
-            barBreakFlash = 1f
-            barHitShake = 1f
         } else if (wasBroken && ratio >= 0.015f) {
             wasBroken = false
-            reforgeFlash = 1f
             reforgeProgress = 0.01f
         }
 
@@ -184,7 +166,6 @@ class CrystalShipVisualState(
         ventLevel = moveToward(ventLevel, ventTarget, amount * 4.5f)
         fluxLevel = ship.fluxTracker?.fluxLevel?.coerceIn(0f, 1f) ?: 0f
         weaponPulse = (weaponPulse - amount * 3.2f).coerceAtLeast(0f)
-        reforgeFlash = (reforgeFlash - amount * 1.4f).coerceAtLeast(0f)
         if (!wasBroken && reforgeProgress > 0.001f && reforgeProgress < 1f) {
             reforgeProgress = (reforgeProgress + amount / REFORGE_DURATION).coerceAtMost(1f)
         }
@@ -194,15 +175,6 @@ class CrystalShipVisualState(
         if (impactParticleCooldown > 0f) {
             impactParticleCooldown = (impactParticleCooldown - amount).coerceAtLeast(0f)
         }
-
-        if (barTrailHold > 0f) {
-            barTrailHold = (barTrailHold - amount).coerceAtLeast(0f)
-        } else if (barTrailRatio > platingRatio) {
-            val dropSpeed = maxOf(0.45f, (barTrailRatio - platingRatio) * 3.2f)
-            barTrailRatio = (barTrailRatio - amount * dropSpeed).coerceAtLeast(platingRatio)
-        }
-        barHitShake = (barHitShake - amount * 3.8f).coerceAtLeast(0f)
-        barBreakFlash = (barBreakFlash - amount * 2.1f).coerceAtLeast(0f)
 
         for (ripple in hitRipples) {
             ripple.advance(amount)
