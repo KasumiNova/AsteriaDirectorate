@@ -18,6 +18,7 @@ import cn.kasuminova.astd.renderer.effect.explosion.BloomFlareVfxImpl
 import cn.kasuminova.astd.renderer.effect.explosion.RiftExplosionPalette
 import cn.kasuminova.astd.renderer.effect.explosion.RiftExplosionVfx
 import cn.kasuminova.astd.renderer.shader.crystal.CrystalFractureWaveShader
+import cn.kasuminova.astd.renderer.shader.crystal.CrystalMuzzleFireShader
 import cn.kasuminova.astd.renderer.shader.crystal.NegentropyCollapseFieldShader
 import com.fs.starfarer.api.Global
 import com.fs.starfarer.api.combat.BaseEveryFrameCombatPlugin
@@ -60,6 +61,18 @@ class CrystalEntropyTorpedoOnFireEffect : OnFireEffectPlugin {
     override fun onFire(projectile: DamagingProjectileAPI, weapon: WeaponAPI, engine: CombatEngineAPI) {
         dispatcher.onFire(projectile, weapon, engine)
         val missile = projectile as? MissileAPI ?: return
+        val muzzle = Vector2f(weapon.getFirePoint(0) ?: missile.location)
+        CrystalMuzzleFireShader.emitBurst(
+            engine = engine,
+            muzzle = muzzle,
+            facingDeg = missile.facing,
+            halfWidthWorld = 62f,
+            durationSeconds = 0.30f,
+            intensity = 0.82f,
+            coreColor = CrystalMuzzleFireShader.ENTROPY_CORE,
+            mainColor = CrystalMuzzleFireShader.ENTROPY_MAIN,
+            deepColor = CrystalMuzzleFireShader.ENTROPY_DEEP,
+        )
         // 投弹冷紫制动雾团
         BoxUtilCombatVfx.addNebulaParticle(
             engine,

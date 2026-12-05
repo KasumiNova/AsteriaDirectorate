@@ -2,15 +2,12 @@ package cn.kasuminova.astd.combat.effect.crystal
 
 import cn.kasuminova.astd.impl.combat.ExplosionStrikeImpl
 import cn.kasuminova.astd.impl.combat.FullExplosionFalloffImpl
-import cn.kasuminova.astd.impl.render.CrystalBeamEndpointCap
 import cn.kasuminova.astd.impl.render.CrystalPalette
 import cn.kasuminova.astd.impl.render.CrystalVfxPrimitives
 import cn.kasuminova.astd.renderer.boxutil.BoxUtilCombatVfx
-import cn.kasuminova.astd.renderer.boxutil.pool.PooledCombatVfx
-import cn.kasuminova.astd.renderer.boxutil.pool.TrailLease
-import cn.kasuminova.astd.renderer.boxutil.pool.TrailLeaseSpec
+import cn.kasuminova.astd.renderer.shader.crystal.CrystalColdRayBeamShader
 import cn.kasuminova.astd.renderer.shader.crystal.CrystalFractureWaveShader
-import com.fs.starfarer.api.Global
+import cn.kasuminova.astd.renderer.shader.crystal.CrystalMuzzleFireShader
 import com.fs.starfarer.api.combat.BeamAPI
 import com.fs.starfarer.api.combat.BeamEffectPlugin
 import com.fs.starfarer.api.combat.CombatEngineAPI
@@ -26,6 +23,7 @@ import org.lwjgl.util.vector.Vector2f
 import java.awt.Color
 import java.util.WeakHashMap
 import kotlin.math.hypot
+import kotlin.math.sqrt
 import kotlin.random.Random
 
 class CrystalColdRayBeamEffect : BeamEffectPlugin {
@@ -72,10 +70,10 @@ class CrystalColdRayBeamEffect : BeamEffectPlugin {
             hitVfxInterval.advance(amount)
             if (hitVfxInterval.intervalElapsed()) {
                 val facing = VectorUtils.getAngle(beam.from, beam.to)
-                CrystalVfxPrimitives.spawnHexShardBurst(
+                CrystalVfxPrimitives.spawnMixedShardBurst(
                     engine = engine,
                     center = beam.to,
-                    count = 2,
+                    count = 1,
                     speedMin = 45f,
                     speedMax = 115f,
                     sizeMin = 4f,
@@ -231,12 +229,12 @@ class CrystalColdRayBeamEffect : BeamEffectPlugin {
             engine,
             loc,
             Vector2f(),
-            FROST_EXPLOSION_RADIUS * 0.65f,
-            1.4f,
-            0.08f,
+            FROST_EXPLOSION_RADIUS * 0.52f,
+            1.80f,
+            0.28f,
             0.25f,
-            0.55f,
-            Color(CrystalPalette.CHILL_MAIN.red, CrystalPalette.CHILL_MAIN.green, CrystalPalette.CHILL_MAIN.blue, 130),
+            0.62f,
+            Color(CrystalPalette.CHILL_MAIN.red, CrystalPalette.CHILL_MAIN.green, CrystalPalette.CHILL_MAIN.blue, 108),
         )
     }
 
@@ -269,121 +267,196 @@ class CrystalColdRayBeamEffect : BeamEffectPlugin {
 
 class CrystalColdRayWeaponEffect : EveryFrameWeaponEffectPlugin {
 
-    private var coreLease: TrailLease? = null
-    private var fringeLease: TrailLease? = null
-    private val endpointCap = CrystalBeamEndpointCap(
-        keyPrefix = "hy_cold_ray:" + System.identityHashCode(this),
-        coreColor = CrystalPalette.CHILL_CORE,
-        fringeColor = CrystalPalette.CHILL_MAIN,
-        startGlowSize = 14f,
-        startCrossLength = 68f,
-        startCrossWidth = 12f,
-        endGlowSize = 16f,
-        endCrossLength = 84f,
-        endCrossWidth = 14f,
-        useVoidField = false,
-    )
+    private var beamSerial: Int = 0
+    private var activeFadeEntry: CrystalBeamFadeEntry? = null
+    private var lastBeam: BeamAPI? = null
+    private val trailMistInterval = IntervalUtil(0.11f, 0.17f)
+    private val endShardInterval = IntervalUtil(0.055f, 0.085f)
 
     override fun advance(amount: Float, engine: CombatEngineAPI, weapon: WeaponAPI) {
         if (engine.isPaused) return
         val beam = weapon.beams?.firstOrNull()
         val charge = weapon.chargeLevel.coerceIn(0f, 1f)
         if (beam == null || beam.brightness <= 0.04f) {
-            releaseVisuals()
+            releaseVisuals(engine)
             return
         }
 
         val from = beam.from
         val to = beam.to
         val len = hypot((to.x - from.x).toDouble(), (to.y - from.y).toDouble()).toFloat()
-        if (len < 2f) {
-            releaseVisuals()
+        if (!len.isFinite() || len < 2f) {
+            releaseVisuals(engine)
             return
         }
 
         val facing = VectorUtils.getAngle(from, to)
-        val alpha = (beam.brightness * charge.coerceAtLeast(0.25f)).coerceIn(0f, 1f)
-        val core = ensureLease(engine, coreLease, isCore = true, from, facing, len) { coreLease = it }
-        val fringe = ensureLease(engine, fringeLease, isCore = false, from, facing, len) { fringeLease = it }
-
-        core?.let {
-            updateBeamLease(it, from, facing, len, width = 2.6f * alpha.coerceAtLeast(0.35f), alpha = 0.80f * alpha, emissive = 0.45f * alpha)
-            it.touch()
-        }
-        fringe?.let {
-            updateBeamLease(it, from, facing, len, width = 7.5f * alpha.coerceAtLeast(0.35f), alpha = 0.56f * alpha, emissive = 0.24f * alpha)
-            it.touch()
-        }
-
-        val hitScale = if (beam.damageTarget != null) 1.20f else 0.78f
-        endpointCap.sync(engine, from, to, facing, alpha, endScale = hitScale)
-    }
-
-    private fun ensureLease(
-        engine: CombatEngineAPI,
-        current: TrailLease?,
-        isCore: Boolean,
-        from: Vector2f,
-        facing: Float,
-        length: Float,
-        assign: (TrailLease?) -> Unit,
-    ): TrailLease? {
-        if (current != null && current.active && !current.entity.hasDelete() && current.entity.isValid) return current
-        val lease = PooledCombatVfx.checkoutTrail(
-            engine,
-            CrystalVfxPrimitives.BEAM_FACET_POOL_KEY,
-            TrailLeaseSpec(
-                location = Vector2f(from),
+        if (beam !== lastBeam) {
+            releaseVisuals(engine)
+            lastBeam = beam
+            CrystalMuzzleFireShader.emitBurst(
+                engine = engine,
+                muzzle = from,
                 facingDeg = facing,
-                nodes = listOf(Vector2f(0f, 0f), Vector2f(length, 0f)),
-                startWidth = if (isCore) 3.8f else 10.5f,
-                endWidth = if (isCore) 3.4f else 9.5f,
-                coreColor = if (isCore) CrystalPalette.CHILL_CORE else CrystalPalette.CHILL_MAIN,
-                fringeColor = CrystalPalette.CHILL_MAIN,
-                startAlpha = 0.9f,
-                endAlpha = 0.9f,
-                startEmissiveAlpha = if (isCore) 1.3f else 0.8f,
-                endEmissiveAlpha = if (isCore) 1.3f else 0.8f,
-                texturePixels = 160f,
-                textureSpeed = if (isCore) 520f else 360f,
-                watchdogHeartbeat = 0.14f,
-                watchdogFadeOut = 0.14f,
-            ),
+                halfWidthWorld = MUZZLE_BURST_HALF_WIDTH,
+                durationSeconds = 0.28f,
+                intensity = 0.85f,
+                coreColor = CrystalMuzzleFireShader.CHILL_CORE,
+                mainColor = CrystalMuzzleFireShader.CHILL_MAIN,
+                deepColor = CrystalMuzzleFireShader.CHILL_DEEP,
+            )
+        }
+        val entry = ensureFadeEntry(engine)
+
+        val alpha = (beam.brightness * charge.coerceAtLeast(0.25f)).coerceIn(0f, 1f)
+        val pad = (len * 0.035f).coerceIn(8f, 26f)
+        val drawLen = len + pad * 2f
+        val center = Vector2f((from.x + to.x) * 0.5f, (from.y + to.y) * 0.5f)
+        val aspect = (drawLen / (BEAM_HALF_HEIGHT * 2f)).coerceAtLeast(1f)
+        val beamWidth = BASE_BEAM_WIDTH * (0.14f + 0.86f * sqrt(alpha))
+        val intensity = CrystalColdRayBeamShader.DEFAULT_INTENSITY * alpha
+
+        entry.updateActiveFrame(
+            engine = engine,
+            from = from,
+            to = to,
+            center = center,
+            facing = facing,
+            halfWidthWorld = drawLen * 0.5f,
+            halfHeightWorld = BEAM_HALF_HEIGHT,
+            aspect = aspect,
+            beamWidth = beamWidth,
+            intensity = intensity,
+            muzzleAlpha = alpha,
         )
-        if (lease == null) {
-            log.warn("[ASTD] 寒芒析射流束体租约检出失败（isCore=$isCore），跳过该层")
+
+        if (amount > 0f && alpha > 0.25f && len >= 36f) {
+            trailMistInterval.advance(amount)
+            if (trailMistInterval.intervalElapsed()) {
+                spawnTrailingFrostMist(engine, from, to, len, alpha)
+            }
         }
-        assign(lease)
-        return lease
+
+        if (amount > 0f && alpha > 0.15f) {
+            endShardInterval.advance(amount)
+            if (endShardInterval.intervalElapsed()) {
+                spawnEndpointShards(engine, to, facing, hasTarget = beam.damageTarget != null)
+            }
+        }
     }
 
-    private fun updateBeamLease(lease: TrailLease, from: Vector2f, facing: Float, length: Float, width: Float, alpha: Float, emissive: Float) {
-        val e = lease.entity
-        val nodes = e.nodes
-        if (nodes != null && nodes.size >= 2) {
-            nodes[1].x = length
-            e.setNodeRefreshIndex(0)
-            e.setNodeRefreshAllFromCurrentIndex()
-            e.submitNodes()
+    private fun spawnEndpointShards(
+        engine: CombatEngineAPI,
+        to: Vector2f,
+        facing: Float,
+        hasTarget: Boolean,
+    ) {
+        val count = if (Random.nextFloat() < 0.5f) 2 else 3
+        if (hasTarget) {
+            CrystalVfxPrimitives.spawnMixedShardBurst(
+                engine = engine,
+                center = to,
+                count = count,
+                speedMin = 55f,
+                speedMax = 140f,
+                sizeMin = 4f,
+                sizeMax = 8f,
+                coreColor = CrystalPalette.CHILL_CORE,
+                fringeColor = CrystalPalette.CHILL_MAIN,
+                durationFullLo = 0.08f,
+                durationFullHi = 0.18f,
+                fadeOut = 0.22f,
+                spreadCenterDeg = facing + 180f,
+                spreadHalfAngleDeg = 75f,
+            )
+        } else {
+            CrystalVfxPrimitives.spawnMixedShardBurst(
+                engine = engine,
+                center = to,
+                count = count,
+                speedMin = 28f,
+                speedMax = 85f,
+                sizeMin = 3.5f,
+                sizeMax = 6.8f,
+                coreColor = CrystalPalette.CHILL_CORE,
+                fringeColor = CrystalPalette.CHILL_MAIN,
+                durationFullLo = 0.10f,
+                durationFullHi = 0.22f,
+                fadeOut = 0.26f,
+                spreadCenterDeg = null,
+            )
         }
-        e.setStateVanilla(from, BoxUtilCombatVfx.normalizeFacingDeg(facing))
-        e.startWidth = width
-        e.endWidth = width * 0.92f
-        e.startColorAlpha = alpha
-        e.endColorAlpha = alpha
-        e.startEmissiveAlpha = emissive
-        e.endEmissiveAlpha = emissive
     }
 
-    private fun releaseVisuals() {
-        coreLease?.release(0.14f)
-        fringeLease?.release(0.14f)
-        coreLease = null
-        fringeLease = null
-        endpointCap.retire()
+    private fun spawnTrailingFrostMist(
+        engine: CombatEngineAPI,
+        from: Vector2f,
+        to: Vector2f,
+        len: Float,
+        alpha: Float,
+    ) {
+        val t = 0.08f + Random.nextFloat() * 0.84f
+        val dirX = (to.x - from.x) / len
+        val dirY = (to.y - from.y) / len
+        val perpX = -dirY
+        val perpY = dirX
+        val at = Vector2f(from.x + dirX * (len * t), from.y + dirY * (len * t))
+        val side = if (Random.nextBoolean()) 1f else -1f
+        val lateralSpeed = (8f + Random.nextFloat() * 16f) * side
+        val forwardSpeed = 20f + Random.nextFloat() * 35f
+        val vel = Vector2f(
+            dirX * forwardSpeed + perpX * lateralSpeed,
+            dirY * forwardSpeed + perpY * lateralSpeed,
+        )
+        val size = 14f + Random.nextFloat() * 12f
+        val color = Color(150, 232, 255, (82f * alpha).toInt().coerceIn(0, 255))
+        engine.addNebulaSmokeParticle(at, vel, size, 1.95f, 0.36f, 0.22f, 0.62f, color)
+    }
+
+    private fun ensureFadeEntry(engine: CombatEngineAPI): CrystalBeamFadeEntry {
+        activeFadeEntry?.takeIf { it.isActive }?.let { return it }
+        val keyPrefix = "hy_cold_ray:${System.identityHashCode(this)}:${++beamSerial}"
+        val entry = CrystalBeamFadeEntry(
+            instanceId = "$keyPrefix:shader",
+            muzzleSustain = CrystalBeamMuzzleSustainSpec(
+                instanceId = "$keyPrefix:muzzle",
+                halfWidthWorld = MUZZLE_SUSTAIN_HALF_WIDTH,
+                intensity = 0.88f,
+                coreColor = CrystalMuzzleFireShader.CHILL_CORE,
+                mainColor = CrystalMuzzleFireShader.CHILL_MAIN,
+                deepColor = CrystalMuzzleFireShader.CHILL_DEEP,
+            ),
+            fadeDuration = CrystalBeamFadeEntry.DEFAULT_FADE_DURATION,
+            upsertShader = { eng, id, center, facing, halfW, halfH, aspect, bw, intensity ->
+                CrystalColdRayBeamShader.upsert(
+                    engine = eng,
+                    instanceId = id,
+                    center = center,
+                    facing = facing,
+                    halfWidthWorld = halfW,
+                    halfHeightWorld = halfH,
+                    aspect = aspect,
+                    beamWidth = bw,
+                    intensity = intensity,
+                )
+            },
+            removeShader = { eng, handle -> CrystalColdRayBeamShader.remove(eng, handle) },
+        )
+        CrystalBeamFadeGuardian.ensure(engine).register(entry)
+        activeFadeEntry = entry
+        return entry
+    }
+
+    private fun releaseVisuals(engine: CombatEngineAPI) {
+        activeFadeEntry?.finishOrFadeOut(engine)
+        activeFadeEntry = null
+        lastBeam = null
     }
 
     companion object {
-        private val log = Global.getLogger(CrystalColdRayWeaponEffect::class.java)
+        private const val BEAM_HALF_HEIGHT = 32f
+        private const val BASE_BEAM_WIDTH = 0.92f
+        private const val MUZZLE_BURST_HALF_WIDTH = 56f
+        private const val MUZZLE_SUSTAIN_HALF_WIDTH = 48f
     }
 }

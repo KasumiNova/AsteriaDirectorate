@@ -7,10 +7,11 @@ import cn.kasuminova.astd.impl.combat.FullExplosionFalloffImpl
 import cn.kasuminova.astd.impl.render.CrystalPalette
 import cn.kasuminova.astd.impl.render.CrystalVfxPrimitives
 import cn.kasuminova.astd.renderer.boxutil.BoxUtilCombatVfx
-import cn.kasuminova.astd.renderer.effect.explosion.RiftExplosionPalette
-import cn.kasuminova.astd.renderer.effect.explosion.RiftExplosionVfx
-import cn.kasuminova.astd.renderer.shader.crystal.CrystalFractureWaveShader
-import cn.kasuminova.astd.renderer.shader.crystal.NegentropyCollapseFieldShader
+import cn.kasuminova.astd.renderer.shader.base.ShaderHandle
+import cn.kasuminova.astd.renderer.shader.crystal.CrystalMuzzleFireShader
+import cn.kasuminova.astd.renderer.shader.crystal.CrystalNegentropyExplosionShader
+import cn.kasuminova.astd.renderer.shader.crystal.CrystalNegentropyProjectileShader
+import cn.kasuminova.astd.renderer.shader.crystal.PrismFocusReticleShader
 import com.fs.starfarer.api.Global
 import com.fs.starfarer.api.combat.BaseEveryFrameCombatPlugin
 import com.fs.starfarer.api.combat.CombatEngineAPI
@@ -46,13 +47,15 @@ class CrystalNegentropyBlastWeaponEffect : EveryFrameWeaponEffectPlugin {
         if (!weapon.isFiring || weapon.cooldownRemaining > 0.01f || charge <= 0.04f) return
 
         val muzzle = weapon.getFirePoint(0) ?: weapon.location
-        NegentropyCollapseFieldShader.upsert(
+        PrismFocusReticleShader.upsert(
             engine = engine,
             instanceId = fieldId,
             center = muzzle,
-            radius = 24f + 26f * charge,
+            facingDeg = weapon.currAngle,
+            radius = 78f,
+            chargeLevel = charge,
             alphaMult = 0.35f + 0.60f * charge,
-            pulse = charge,
+            aspectFlat = 2.05f,
             coreColor = CrystalPalette.ENTROPY_CORE,
             accentColor = CrystalPalette.ENTROPY_MAIN,
         )
@@ -71,6 +74,18 @@ class CrystalNegentropyBlastOnFireEffect : OnFireEffectPlugin {
 
     override fun onFire(projectile: DamagingProjectileAPI, weapon: WeaponAPI, engine: CombatEngineAPI) {
         dispatcher.onFire(projectile, weapon, engine)
+        val muzzle = Vector2f(weapon.getFirePoint(0) ?: projectile.location)
+        CrystalMuzzleFireShader.emitBurst(
+            engine = engine,
+            muzzle = muzzle,
+            facingDeg = projectile.facing,
+            halfWidthWorld = 124f,
+            durationSeconds = 0.38f,
+            intensity = 0.96f,
+            coreColor = CrystalMuzzleFireShader.ENTROPY_CORE,
+            mainColor = CrystalMuzzleFireShader.ENTROPY_MAIN,
+            deepColor = CrystalMuzzleFireShader.ENTROPY_DEEP,
+        )
         engine.addPlugin(NegentropyBlastExpireWatcher(projectile))
     }
 }
@@ -95,6 +110,8 @@ private class NegentropyBlastExpireWatcher(
     private val projectile: DamagingProjectileAPI,
 ) : BaseEveryFrameCombatPlugin() {
 
+    private val warheadInstanceId = "hy_negentropy_warhead:" + System.identityHashCode(this)
+    private var warheadHandle: ShaderHandle? = null
     private var lastLoc: Vector2f = Vector2f(projectile.location)
     private var done = false
 
@@ -107,18 +124,37 @@ private class NegentropyBlastExpireWatcher(
         if (engine.isPaused) return
 
         if (NegentropyBlastDetonator.hasDetonated(engine, projectile)) {
+            removeWarhead(engine)
             done = true
             engine.removePlugin(this)
             return
         }
 
         if (!engine.isEntityInPlay(projectile) || projectile.isExpired || projectile.isFading) {
+            removeWarhead(engine)
             NegentropyBlastDetonator.detonateOnce(engine, projectile, lastLoc, directTarget = null)
             done = true
             engine.removePlugin(this)
             return
         }
         lastLoc.set(projectile.location)
+        warheadHandle = CrystalNegentropyProjectileShader.upsert(
+            engine = engine,
+            instanceId = warheadInstanceId,
+            center = projectile.location,
+            facing = projectile.facing,
+            halfWidthWorld = WARHEAD_HALF_SIZE,
+            halfHeightWorld = WARHEAD_HALF_SIZE,
+        )
+    }
+
+    private fun removeWarhead(engine: CombatEngineAPI) {
+        warheadHandle?.let { CrystalNegentropyProjectileShader.remove(engine, it) }
+        warheadHandle = null
+    }
+
+    companion object {
+        private const val WARHEAD_HALF_SIZE = 64f
     }
 }
 
@@ -128,13 +164,6 @@ internal object NegentropyBlastDetonator {
     private const val BLAST_RADIUS = 260f
     private const val AOE_DAMAGE_RATIO = 0.50f
     private const val ENTROPY_STACKS = 3
-
-    private val VOID_RIFT_PALETTE = RiftExplosionPalette(
-        border = CrystalPalette.ENTROPY_MAIN,
-        underglow = Color(45, 22, 96, 150),
-        windup = CrystalPalette.ENTROPY_CORE,
-        black = CrystalPalette.ENTROPY_VOID,
-    )
 
     @Suppress("UNCHECKED_CAST")
     private fun detonatedOf(engine: CombatEngineAPI): IdentityHashMap<DamagingProjectileAPI, Boolean> =
@@ -202,12 +231,12 @@ internal object NegentropyBlastDetonator {
                         engine,
                         Vector2f(entity.location),
                         Vector2f(-ux * 40f, -uy * 40f),
-                        entity.collisionRadius * 0.45f,
-                        1.35f,
-                        0.10f,
+                        entity.collisionRadius * 0.40f,
+                        1.70f,
                         0.30f,
-                        0.60f,
-                        Color(CrystalPalette.ENTROPY_MAIN.red, CrystalPalette.ENTROPY_MAIN.green, CrystalPalette.ENTROPY_MAIN.blue, 110),
+                        0.28f,
+                        0.68f,
+                        Color(CrystalPalette.ENTROPY_MAIN.red, CrystalPalette.ENTROPY_MAIN.green, CrystalPalette.ENTROPY_MAIN.blue, 96),
                     )
                 }
             }
@@ -220,131 +249,59 @@ internal object NegentropyBlastDetonator {
             CrystalStatusAccess.addEntropyFreeze(ship, engine, ENTROPY_STACKS)
         }
 
-        spawnTwoBeatShockwave(engine, center, projectile.facing)
+        spawnNegentropyExplosion(engine, center)
     }
 
-    private fun spawnTwoBeatShockwave(engine: CombatEngineAPI, center: Vector2f, facingDeg: Float) {
-        // 第 1 拍：瞬时冷缩内吸与紫黑暗核闪暗
-        RiftExplosionVfx.riftExplosion(engine, center, radius = 42f, fadeOut = 0.55f, palette = VOID_RIFT_PALETTE)
+    private fun spawnNegentropyExplosion(engine: CombatEngineAPI, center: Vector2f) {
+        CrystalNegentropyExplosionShader.emit(
+            engine = engine,
+            center = center,
+            radius = BLAST_RADIUS * 1.15f,
+            durationSeconds = CrystalNegentropyExplosionShader.DEFAULT_DURATION_SECONDS,
+        )
         CrystalVfxPrimitives.spawnDistortion(
             engine = engine,
             center = center,
-            sizeIn = 150f,
-            sizeFull = 55f,
-            sizeOut = 22f,
-            powerIn = 0.35f,
-            powerFull = 0.72f,
+            sizeIn = 36f,
+            sizeFull = 185f,
+            sizeOut = BLAST_RADIUS * 1.15f,
+            powerIn = 0.45f,
+            powerFull = 0.55f,
             powerOut = 0f,
-            fadeIn = 0.02f,
-            full = 0.05f,
-            fadeOut = 0.06f,
+            fadeIn = 0.14f,
+            full = 0.14f,
+            fadeOut = 0.38f,
         )
-        // 第 2 拍：延迟 0.08s 爆发球面六方震爆与 1.2s 时间塌陷残域
-        engine.addPlugin(NegentropySecondBeatPlugin(Vector2f(center), facingDeg))
-    }
-
-    private class NegentropySecondBeatPlugin(
-        private val center: Vector2f,
-        private val facingDeg: Float,
-    ) : BaseEveryFrameCombatPlugin() {
-
-        private var elapsed = 0f
-        private var done = false
-
-        override fun advance(amount: Float, events: MutableList<InputEventAPI>?) {
-            if (done) return
-            val engine = Global.getCombatEngine() ?: run {
-                done = true
-                return
-            }
-            if (engine.isPaused) return
-            elapsed += amount
-            if (elapsed < SECOND_BEAT_DELAY) return
-
-            done = true
-            CrystalFractureWaveShader.emit(
-                engine = engine,
-                center = center,
-                radius = BLAST_RADIUS,
-                durationSeconds = 0.58f,
-                coreColor = CrystalPalette.ENTROPY_CORE,
-                accentColor = CrystalPalette.ENTROPY_MAIN,
-                alphaMult = 0.94f,
-                ringCount = 2f,
-                thickness = 0.16f,
+        CrystalVfxPrimitives.spawnMixedShardBurst(
+            engine = engine,
+            center = center,
+            count = 24,
+            speedMin = 110f,
+            speedMax = 310f,
+            sizeMin = 5.5f,
+            sizeMax = 12f,
+            coreColor = CrystalPalette.ENTROPY_CORE,
+            fringeColor = CrystalPalette.ENTROPY_MAIN,
+            durationFullLo = 0.16f,
+            durationFullHi = 0.30f,
+            fadeOut = 0.36f,
+        )
+        repeat(4) {
+            val pos = MathUtils.getRandomPointInCircle(center, BLAST_RADIUS * 0.32f)
+            val deg = Random.nextFloat() * 360f
+            val rad = Math.toRadians(deg.toDouble())
+            val vel = Vector2f(kotlin.math.cos(rad).toFloat() * 48f, kotlin.math.sin(rad).toFloat() * 48f)
+            BoxUtilCombatVfx.addNebulaParticle(
+                engine,
+                pos,
+                vel,
+                72f + Random.nextFloat() * 36f,
+                1.90f,
+                0.34f,
+                0.28f,
+                1.10f,
+                Color(CrystalPalette.ENTROPY_MAIN.red, CrystalPalette.ENTROPY_MAIN.green, CrystalPalette.ENTROPY_MAIN.blue, 96),
             )
-            NegentropyCollapseFieldShader.emit(
-                engine = engine,
-                center = center,
-                radius = BLAST_RADIUS * 0.68f,
-                durationSeconds = 1.25f,
-                alphaMult = 0.78f,
-                pulse = 0.65f,
-                coreColor = CrystalPalette.ENTROPY_CORE,
-                accentColor = CrystalPalette.ENTROPY_MAIN,
-            )
-            CrystalVfxPrimitives.spawnHexStarFlare(
-                engine = engine,
-                center = center,
-                baseAngleDeg = facingDeg + 30f,
-                lengthStart = 120f,
-                lengthEnd = 290f,
-                width = 16f,
-                duration = 0.42f,
-                coreColor = CrystalPalette.ENTROPY_CORE_ASTD,
-                fringeColor = CrystalPalette.ENTROPY_MAIN_ASTD,
-                coreDiscSize = 86f,
-                glowPower = 0.24f,
-            )
-            CrystalVfxPrimitives.spawnDistortion(
-                engine = engine,
-                center = center,
-                sizeIn = 40f,
-                sizeFull = 175f,
-                sizeOut = BLAST_RADIUS * 1.15f,
-                powerIn = 0.65f,
-                powerFull = 0.45f,
-                powerOut = 0f,
-                fadeIn = 0.04f,
-                full = 0.14f,
-                fadeOut = 0.36f,
-            )
-            CrystalVfxPrimitives.spawnHexShardBurst(
-                engine = engine,
-                center = center,
-                count = 42,
-                speedMin = 120f,
-                speedMax = 340f,
-                sizeMin = 6f,
-                sizeMax = 14f,
-                coreColor = CrystalPalette.ENTROPY_CORE,
-                fringeColor = CrystalPalette.ENTROPY_MAIN,
-                durationFullLo = 0.16f,
-                durationFullHi = 0.32f,
-                fadeOut = 0.36f,
-            )
-            repeat(6) {
-                val pos = MathUtils.getRandomPointInCircle(center, BLAST_RADIUS * 0.35f)
-                val deg = Random.nextFloat() * 360f
-                val rad = Math.toRadians(deg.toDouble())
-                val vel = Vector2f(kotlin.math.cos(rad).toFloat() * 55f, kotlin.math.sin(rad).toFloat() * 55f)
-                BoxUtilCombatVfx.addNebulaParticle(
-                    engine,
-                    pos,
-                    vel,
-                    95f + Random.nextFloat() * 45f,
-                    1.6f,
-                    0.12f,
-                    0.35f,
-                    1.05f,
-                    Color(CrystalPalette.ENTROPY_MAIN.red, CrystalPalette.ENTROPY_MAIN.green, CrystalPalette.ENTROPY_MAIN.blue, 125),
-                )
-            }
-            engine.removePlugin(this)
-        }
-
-        companion object {
-            private const val SECOND_BEAT_DELAY = 0.08f
         }
     }
 }

@@ -4,22 +4,20 @@ import cn.kasuminova.astd.combat.effect.generic.CombatVfxBootstrap
 import cn.kasuminova.astd.combat.effect.generic.ProjectileSpecOnFireDispatcher
 import cn.kasuminova.astd.impl.combat.ExplosionStrikeImpl
 import cn.kasuminova.astd.impl.combat.FullExplosionFalloffImpl
-import cn.kasuminova.astd.impl.render.ConeImpactVfx
-import cn.kasuminova.astd.impl.render.ConeImpactVfxSpec
 import cn.kasuminova.astd.impl.render.CrystalPalette
 import cn.kasuminova.astd.impl.render.CrystalVfxPrimitives
 import cn.kasuminova.astd.renderer.boxutil.BoxUtilCombatVfx
 import cn.kasuminova.astd.renderer.boxutil.pool.PooledCombatVfx
-import cn.kasuminova.astd.renderer.boxutil.pool.SpriteLease
-import cn.kasuminova.astd.renderer.boxutil.pool.SpriteLeaseKey
-import cn.kasuminova.astd.renderer.boxutil.pool.SpriteLeaseSpec
 import cn.kasuminova.astd.renderer.boxutil.pool.TrailLeaseEnvelope
 import cn.kasuminova.astd.renderer.boxutil.pool.TrailLeaseSpec
-import cn.kasuminova.astd.renderer.shader.crystal.CrystalFractureWaveShader
-import cn.kasuminova.astd.renderer.shader.crystal.PrismFocusReticleShader
+import cn.kasuminova.astd.renderer.shader.base.ShaderHandle
+import cn.kasuminova.astd.renderer.shader.crystal.CrystalConeShockwaveShader
+import cn.kasuminova.astd.renderer.shader.crystal.CrystalMuzzleFireShader
+import cn.kasuminova.astd.renderer.shader.crystal.CrystalRiftIceLanceChargeShader
+import cn.kasuminova.astd.renderer.shader.crystal.CrystalRiftIceLanceProjectileShader
 import com.fs.starfarer.api.Global
+import com.fs.starfarer.api.combat.BaseEveryFrameCombatPlugin
 import com.fs.starfarer.api.combat.CombatEngineAPI
-import com.fs.starfarer.api.combat.CombatEngineLayers
 import com.fs.starfarer.api.combat.CombatEntityAPI
 import com.fs.starfarer.api.combat.DamageType
 import com.fs.starfarer.api.combat.DamagingProjectileAPI
@@ -29,6 +27,7 @@ import com.fs.starfarer.api.combat.OnHitEffectPlugin
 import com.fs.starfarer.api.combat.ShipAPI
 import com.fs.starfarer.api.combat.WeaponAPI
 import com.fs.starfarer.api.combat.listeners.ApplyDamageResultAPI
+import com.fs.starfarer.api.input.InputEventAPI
 import com.fs.starfarer.api.util.IntervalUtil
 import org.lazywizard.lazylib.MathUtils
 import org.lwjgl.util.vector.Vector2f
@@ -39,16 +38,16 @@ import kotlin.random.Random
 
 class CrystalRiftIceLanceWeaponEffect : EveryFrameWeaponEffectPlugin {
 
-    private val reticleId = "hy_rift_lance_reticle:" + System.identityHashCode(this)
-    private var phantomSpear: SpriteLease? = null
-    private val chargeArcInterval = IntervalUtil(0.11f, 0.17f)
+    private val chargeInstanceId = "hy_rift_lance_charge:" + System.identityHashCode(this)
+    private var chargeHandle: ShaderHandle? = null
+    private val chargeArcInterval = IntervalUtil(0.14f, 0.22f)
 
     override fun advance(amount: Float, engine: CombatEngineAPI, weapon: WeaponAPI) {
         CombatVfxBootstrap.ensureInstalled(engine)
         if (engine.isPaused || amount <= 0f) return
         val charge = weapon.chargeLevel.coerceIn(0f, 1f)
         if (!weapon.isFiring || weapon.cooldownRemaining > 0.01f || charge <= 0.02f || charge >= 0.995f) {
-            releasePhantom()
+            releaseChargeVisual(engine)
             return
         }
 
@@ -58,97 +57,27 @@ class CrystalRiftIceLanceWeaponEffect : EveryFrameWeaponEffectPlugin {
         val ux = cos(rad).toFloat()
         val uy = sin(rad).toFloat()
 
-        // 三层纵向六方导轨蓄能光阵
-        PrismFocusReticleShader.upsert(
+        chargeHandle = CrystalRiftIceLanceChargeShader.upsert(
             engine = engine,
-            instanceId = reticleId,
-            center = Vector2f(muzzle.x + ux * (18f + 22f * charge), muzzle.y + uy * (18f + 22f * charge)),
+            instanceId = chargeInstanceId,
+            muzzle = muzzle,
             facingDeg = facing,
-            radius = 74f,
             chargeLevel = charge,
-            alphaMult = 0.94f,
-            aspectFlat = 1.0f,
-            coreColor = CrystalPalette.CHILL_CORE,
-            accentColor = CrystalPalette.CHILL_MAIN,
+            halfWidthWorld = CrystalRiftIceLanceChargeShader.DEFAULT_HALF_WIDTH,
+            halfHeightWorld = CrystalRiftIceLanceChargeShader.DEFAULT_HALF_HEIGHT,
         )
-
-        // 在炮口正前方由虚化实析出巨型六方冰矛幻影
-        syncPhantomSpear(engine, muzzle, facing, ux, uy, charge)
 
         chargeArcInterval.advance(amount)
         if (chargeArcInterval.intervalElapsed()) {
             val from = MathUtils.getRandomPointOnCircumference(muzzle, 48f * (1.25f - charge * 0.45f))
-            val tip = Vector2f(muzzle.x + ux * (56f * charge), muzzle.y + uy * (56f * charge))
-            engine.spawnEmpArcVisual(from, null, tip, null, 7f, CrystalPalette.CHILL_MAIN, CrystalPalette.CHILL_CORE)
+            val tip = Vector2f(muzzle.x + ux * (68f * charge), muzzle.y + uy * (68f * charge))
+            engine.spawnEmpArcVisual(from, null, tip, null, 6.5f, CrystalPalette.CHILL_MAIN, CrystalPalette.CHILL_CORE)
         }
     }
 
-    private fun syncPhantomSpear(
-        engine: CombatEngineAPI,
-        muzzle: Vector2f,
-        facing: Float,
-        ux: Float,
-        uy: Float,
-        charge: Float,
-    ) {
-        var lease = phantomSpear
-        if (lease == null || !lease.active || lease.entity.hasDelete()) {
-            lease = PooledCombatVfx.checkoutSprite(
-                engine,
-                PHANTOM_SPEAR_POOL_KEY,
-                SpriteLeaseSpec(
-                    spritePath = CrystalPalette.TEX_BOLT_SPEAR,
-                    location = muzzle,
-                    facingDeg = facing,
-                    bindEmissive = true,
-                    baseSizeHalfWidth = 20f,
-                    baseSizeHalfHeight = 6f,
-                    color = CrystalPalette.CHILL_MAIN,
-                    emissiveColor = CrystalPalette.CHILL_CORE,
-                    glowPower = 0.65f,
-                    watchdogHeartbeat = 0.16f,
-                    watchdogFadeOut = 0.10f,
-                ),
-            )
-            if (lease == null) {
-                log.warn("[ASTD] 断界冰矛蓄力长矛幻影租约检出失败")
-                return
-            }
-            phantomSpear = lease
-        }
-        val length = 42f + 138f * charge
-        val width = 10f + 18f * charge
-        val center = Vector2f(muzzle.x + ux * (length * 0.42f), muzzle.y + uy * (length * 0.42f))
-        val e = lease.entity
-        e.setStateVanilla(center, BoxUtilCombatVfx.normalizeFacingDeg(facing))
-        e.setBaseSizePerTiles(length * 0.5f, width * 0.5f)
-        val alpha = (0.18f + 0.82f * charge * charge).coerceIn(0f, 1f)
-        val tint = Color(
-            (115 + 125 * charge).toInt().coerceIn(0, 255),
-            (228 + 25 * charge).toInt().coerceIn(0, 255),
-            255,
-            (alpha * 255f).toInt().coerceIn(0, 255),
-        )
-        e.materialData.setColor(tint)
-        e.materialData.setEmissiveColor(CrystalPalette.CHILL_CORE)
-        lease.touch()
-    }
-
-    private fun releasePhantom() {
-        phantomSpear?.release(0.06f)
-        phantomSpear = null
-    }
-
-    companion object {
-        private val log = Global.getLogger(CrystalRiftIceLanceWeaponEffect::class.java)
-        private val PHANTOM_SPEAR_POOL_KEY = SpriteLeaseKey(
-            layer = CombatEngineLayers.ABOVE_SHIPS_AND_MISSILES_LAYER,
-            textureKey = CrystalPalette.TEX_BOLT_SPEAR,
-            additive = true,
-            instanced = false,
-            capacity = 8,
-            maxCapacity = 64,
-        )
+    private fun releaseChargeVisual(engine: CombatEngineAPI) {
+        chargeHandle?.let { CrystalRiftIceLanceChargeShader.remove(engine, it) }
+        chargeHandle = null
     }
 }
 
@@ -158,6 +87,8 @@ class CrystalRiftIceLanceOnFireEffect : OnFireEffectPlugin {
 
     override fun onFire(projectile: DamagingProjectileAPI, weapon: WeaponAPI, engine: CombatEngineAPI) {
         dispatcher.onFire(projectile, weapon, engine)
+        engine.addPlugin(RiftIceLanceWarheadPlugin(projectile))
+
         val muzzle = Vector2f(weapon.getFirePoint(0) ?: projectile.location)
         val facing = projectile.facing
 
@@ -174,33 +105,79 @@ class CrystalRiftIceLanceOnFireEffect : OnFireEffectPlugin {
             full = 0.22f,
             fadeOut = 0.42f,
         )
-        CrystalVfxPrimitives.spawnHexStarFlare(
+        CrystalMuzzleFireShader.emitBurst(
             engine = engine,
-            center = muzzle,
-            baseAngleDeg = facing,
-            lengthStart = 110f,
-            lengthEnd = 230f,
-            width = 14f,
-            duration = 0.34f,
-            coreColor = CrystalPalette.CHILL_CORE_ASTD,
-            fringeColor = CrystalPalette.CHILL_MAIN_ASTD,
-            coreDiscSize = 64f,
-            glowPower = 0.25f,
+            muzzle = muzzle,
+            facingDeg = facing,
+            halfWidthWorld = 148f,
+            durationSeconds = 0.42f,
+            intensity = 1.05f,
+            coreColor = CrystalMuzzleFireShader.CHILL_CORE,
+            mainColor = CrystalMuzzleFireShader.CHILL_MAIN,
+            deepColor = CrystalMuzzleFireShader.CHILL_DEEP,
         )
-        ConeImpactVfx.spawn(
-            engine,
-            ConeImpactVfxSpec(
-                origin = muzzle,
-                facingDeg = facing,
-                halfAngleDeg = 26f,
-                length = 280f,
-                coreColor = CrystalPalette.CHILL_CORE,
-                fringeColor = CrystalPalette.CHILL_MAIN,
-                duration = 0.44f,
-                shardSpritePath = CrystalPalette.TEX_SHARD_HEX,
-                uniformShardAspect = true,
-            ),
+        CrystalConeShockwaveShader.emit(
+            engine = engine,
+            origin = muzzle,
+            facingDeg = facing,
+            length = 260f,
+            coneHalfAngleDeg = 28f,
+            durationSeconds = 0.42f,
+            shardBoost = 0.65f,
         )
+    }
+}
+
+private class RiftIceLanceWarheadPlugin(
+    private val projectile: DamagingProjectileAPI,
+) : BaseEveryFrameCombatPlugin() {
+
+    private val warheadInstanceId = "hy_rift_lance_warhead:" + System.identityHashCode(this)
+    private var warheadHandle: ShaderHandle? = null
+    private var done = false
+
+    override fun advance(amount: Float, events: MutableList<InputEventAPI>?) {
+        if (done) return
+        val engine = Global.getCombatEngine() ?: run {
+            done = true
+            return
+        }
+        if (engine.isPaused) return
+
+        if (!engine.isEntityInPlay(projectile) || projectile.isExpired || projectile.isFading || projectile.didDamage()) {
+            removeWarhead(engine)
+            done = true
+            engine.removePlugin(this)
+            return
+        }
+
+        val facing = projectile.facing
+        val rad = Math.toRadians(facing.toDouble())
+        val loc = projectile.location
+        // Shader 矛尖在 v_uv.x = 0.90（距中心 +96su），中心后移 80su 使矛尖探出弹体前沿 16su 并向后衔接原版 Trail。
+        val center = Vector2f(
+            loc.x - cos(rad).toFloat() * CENTER_BACK_OFFSET,
+            loc.y - sin(rad).toFloat() * CENTER_BACK_OFFSET,
+        )
+        warheadHandle = CrystalRiftIceLanceProjectileShader.upsert(
+            engine = engine,
+            instanceId = warheadInstanceId,
+            center = center,
+            facing = facing,
+            halfWidthWorld = WARHEAD_HALF_WIDTH,
+            halfHeightWorld = WARHEAD_HALF_HEIGHT,
+        )
+    }
+
+    private fun removeWarhead(engine: CombatEngineAPI) {
+        warheadHandle?.let { CrystalRiftIceLanceProjectileShader.remove(engine, it) }
+        warheadHandle = null
+    }
+
+    companion object {
+        private const val WARHEAD_HALF_WIDTH = 120f
+        private const val WARHEAD_HALF_HEIGHT = 45f
+        private const val CENTER_BACK_OFFSET = 80f
     }
 }
 
@@ -223,7 +200,7 @@ class CrystalRiftIceLanceOnHitEffect : OnHitEffectPlugin {
         val chillStacks = if (ship != null && ship.isAlive && !ship.isHulk) CrystalStatusAccess.chillStacks(ship) else 0
         val detonate = CrystalWeaponMath.riftIceLanceDetonate(chillStacks, panel)
 
-        spawnStandardImpact(engine, hitPoint, facing, spawnDistortion = !detonate.triggered)
+        spawnStandardImpact(engine, hitPoint, facing, triggeredDetonate = detonate.triggered)
 
         if (!detonate.triggered || ship == null) return
 
@@ -232,43 +209,58 @@ class CrystalRiftIceLanceOnHitEffect : OnHitEffectPlugin {
 
         val aoeDamage = panel * (consumed * 0.20f)
         val scale = (1.0f + ((consumed - 5f) / 20f).coerceIn(0f, 0.8f))
-        val aoeRadius = DETONATE_BASE_RADIUS * (0.85f + 0.25f * scale)
+        val coneRange = DETONATE_CONICAL_BASE_RANGE * (0.85f + 0.25f * scale)
         val source = projectile.source
         val owner = projectile.owner
 
         ExplosionStrikeImpl.strike(
             engine = engine,
             center = hitPoint,
-            radius = aoeRadius,
+            radius = coneRange,
             damage = aoeDamage,
             damageType = DamageType.ENERGY,
             emp = 0f,
             source = source,
             owner = owner,
             falloff = FullExplosionFalloffImpl,
-            victimFilter = { v: CombatEntityAPI -> v !== projectile && v !== source },
+            victimFilter = { v: CombatEntityAPI ->
+                v !== projectile && v !== source && (
+                    v === ship || CrystalWeaponMath.isWithinConeShockwave(
+                        originX = hitPoint.x,
+                        originY = hitPoint.y,
+                        facingDeg = facing,
+                        coneRange = coneRange,
+                        halfAngleDeg = DETONATE_CONE_HALF_ANGLE_DEG,
+                        targetX = v.location.x,
+                        targetY = v.location.y,
+                        targetRadius = v.collisionRadius,
+                    )
+                )
+            },
             playSound = false,
             weaponName = projectile.weapon?.displayName,
         )
 
-        spawnChillDetonationVfx(engine, hitPoint, facing, aoeRadius, consumed, scale)
+        spawnChillDetonationVfx(engine, hitPoint, facing, coneRange, consumed, scale)
     }
 
-    private fun spawnStandardImpact(engine: CombatEngineAPI, hitPoint: Vector2f, facingDeg: Float, spawnDistortion: Boolean) {
-        ConeImpactVfx.spawn(
-            engine,
-            ConeImpactVfxSpec(
+    private fun spawnStandardImpact(
+        engine: CombatEngineAPI,
+        hitPoint: Vector2f,
+        facingDeg: Float,
+        triggeredDetonate: Boolean,
+    ) {
+        if (!triggeredDetonate) {
+            CrystalConeShockwaveShader.emit(
+                engine = engine,
                 origin = hitPoint,
                 facingDeg = facingDeg,
-                halfAngleDeg = 22f,
-                length = 240f,
-                coreColor = CrystalPalette.CHILL_CORE,
-                fringeColor = CrystalPalette.CHILL_MAIN,
-                duration = 0.36f,
-                shardSpritePath = CrystalPalette.TEX_SHARD_HEX,
-                uniformShardAspect = true,
-            ),
-        )
+                length = 230f,
+                coneHalfAngleDeg = 32f,
+                durationSeconds = 0.45f,
+                shardBoost = 0.80f,
+            )
+        }
         PooledCombatVfx.checkoutTrail(
             engine,
             CrystalVfxPrimitives.CLEAVAGE_BLADE_POOL_KEY,
@@ -304,23 +296,23 @@ class CrystalRiftIceLanceOnHitEffect : OnHitEffectPlugin {
             coreDiscSize = 54f,
             glowPower = 0.24f,
         )
-        CrystalVfxPrimitives.spawnHexShardBurst(
+        CrystalVfxPrimitives.spawnMixedShardBurst(
             engine = engine,
             center = hitPoint,
-            count = 24,
+            count = 18,
             speedMin = 110f,
             speedMax = 310f,
             sizeMin = 5f,
-            sizeMax = 12f,
+            sizeMax = 11f,
             coreColor = CrystalPalette.CHILL_CORE,
             fringeColor = CrystalPalette.CHILL_MAIN,
             durationFullLo = 0.14f,
             durationFullHi = 0.26f,
             fadeOut = 0.32f,
             spreadCenterDeg = facingDeg,
-            spreadHalfAngleDeg = 48f,
+            spreadHalfAngleDeg = 38f,
         )
-        if (spawnDistortion) {
+        if (!triggeredDetonate) {
             CrystalVfxPrimitives.spawnDistortion(
                 engine = engine,
                 center = hitPoint,
@@ -339,120 +331,104 @@ class CrystalRiftIceLanceOnHitEffect : OnHitEffectPlugin {
 
     private fun spawnChillDetonationVfx(
         engine: CombatEngineAPI,
-        center: Vector2f,
+        origin: Vector2f,
         facingDeg: Float,
-        radius: Float,
+        coneRange: Float,
         consumedStacks: Int,
         scale: Float,
     ) {
-        val baseAngle = BoxUtilCombatVfx.normalizeFacingDeg(facingDeg + 30f)
+        val rad = Math.toRadians(facingDeg.toDouble())
+        val ux = cos(rad).toFloat()
+        val uy = sin(rad).toFloat()
 
-        // 1. 巨型 60° 三轴六芒星霜白冷耀斑（盖住解理光刃中心起点）
+        // 1. 70° 大范围晶格碎裂锥状冲击波 Shader
+        CrystalConeShockwaveShader.emit(
+            engine = engine,
+            origin = origin,
+            facingDeg = facingDeg,
+            length = coneRange * 1.08f,
+            coneHalfAngleDeg = DETONATE_CONE_HALF_ANGLE_DEG,
+            durationSeconds = 0.65f,
+            shardBoost = 1.25f,
+            intensity = 1.05f,
+        )
+
+        // 2. 命中顶点六芒冷耀斑
         CrystalVfxPrimitives.spawnHexStarFlare(
             engine = engine,
-            center = center,
-            baseAngleDeg = baseAngle,
-            lengthStart = 180f * scale,
-            lengthEnd = 460f * scale,
-            width = 24f * scale,
-            duration = 0.65f,
+            center = origin,
+            baseAngleDeg = facingDeg,
+            lengthStart = 120f * scale,
+            lengthEnd = 280f * scale,
+            width = 18f * scale,
+            duration = 0.48f,
             coreColor = CrystalPalette.CHILL_CORE_ASTD,
             fringeColor = CrystalPalette.CHILL_MAIN_ASTD,
-            coreDiscSize = 140f * scale,
-            glowPower = 0.28f,
+            coreDiscSize = 86f * scale,
+            glowPower = 0.26f,
             flicker = true,
         )
 
-        // 2. 6 条对称六方解理光刃
-        CrystalVfxPrimitives.spawnCrystalCleavageBlades(
-            engine = engine,
-            center = center,
-            baseAngleDeg = baseAngle,
-            bladeLength = radius * 0.96f,
-            rootWidth = 18f * scale,
-            duration = 0.56f,
-            coreColor = CrystalPalette.CHILL_CORE,
-            fringeColor = CrystalPalette.CHILL_MAIN,
-        )
-
-        // 3. 双层嵌套六方解理冲击波 Shader
-        CrystalFractureWaveShader.emit(
-            engine = engine,
-            center = center,
-            radius = radius,
-            durationSeconds = 0.68f,
-            coreColor = CrystalPalette.CHILL_CORE,
-            accentColor = CrystalPalette.CHILL_MAIN,
-            alphaMult = 0.98f,
-            ringCount = 2f,
-            thickness = 0.15f,
-        )
-        CrystalFractureWaveShader.emit(
-            engine = engine,
-            center = center,
-            radius = radius * 0.72f,
-            durationSeconds = 0.85f,
-            coreColor = Color.WHITE,
-            accentColor = CrystalPalette.CHILL_CORE,
-            alphaMult = 0.72f,
-            ringCount = 1f,
-            thickness = 0.12f,
-        )
-
-        // 4. 大尺度外扩空间扭曲
+        // 3. 沿冲击方向偏前的外扩空间扭曲波
+        val distortionCenter = Vector2f(origin.x + ux * (coneRange * 0.22f), origin.y + uy * (coneRange * 0.22f))
         CrystalVfxPrimitives.spawnDistortion(
             engine = engine,
-            center = center,
-            sizeIn = 48f,
-            sizeFull = radius * 0.68f,
-            sizeOut = radius * 1.25f,
-            powerIn = 0.80f,
-            powerFull = 0.55f,
+            center = distortionCenter,
+            sizeIn = 44f,
+            sizeFull = coneRange * 0.56f,
+            sizeOut = coneRange * 0.96f,
+            powerIn = 0.72f,
+            powerFull = 0.50f,
             powerOut = 0f,
             fadeIn = 0.05f,
-            full = 0.22f,
-            fadeOut = 0.45f,
+            full = 0.18f,
+            fadeOut = 0.40f,
         )
 
-        // 5. 随消耗极寒层数缩放的漫天六角冰尘雨
-        val shardCount = (60 + consumedStacks * 4).coerceAtMost(160)
-        CrystalVfxPrimitives.spawnHexShardBurst(
+        // 4. 沿 70° 扇面喷射的高速三角+六边形混合冰晶碎屑
+        val shardCount = (36 + consumedStacks * 2).coerceAtMost(84)
+        CrystalVfxPrimitives.spawnMixedShardBurst(
             engine = engine,
-            center = center,
+            center = origin,
             count = shardCount,
-            speedMin = 95f,
-            speedMax = 410f * scale,
-            sizeMin = 6f,
-            sizeMax = 16f * scale.coerceAtMost(1.35f),
+            speedMin = 120f,
+            speedMax = 440f * scale,
+            sizeMin = 5.5f,
+            sizeMax = 14f * scale.coerceAtMost(1.30f),
             coreColor = CrystalPalette.CHILL_CORE,
             fringeColor = CrystalPalette.CHILL_MAIN,
-            durationFullLo = 0.22f,
-            durationFullHi = 0.45f,
-            fadeOut = 0.48f,
+            durationFullLo = 0.18f,
+            durationFullHi = 0.36f,
+            fadeOut = 0.40f,
+            spreadCenterDeg = facingDeg,
+            spreadHalfAngleDeg = DETONATE_CONE_HALF_ANGLE_DEG,
         )
 
-        // 6. 漫天白霜冰雾星云
-        val nebulaCount = (8 + consumedStacks / 3).coerceAtMost(16)
+        // 5. 沿锥形柔和淡入膨胀的低温星云残雾
+        val nebulaCount = (5 + consumedStacks / 5).coerceAtMost(10)
         repeat(nebulaCount) {
-            val pos = MathUtils.getRandomPointInCircle(center, radius * 0.45f)
-            val ang = Random.nextFloat() * 360f
-            val rad = Math.toRadians(ang.toDouble())
-            val vel = Vector2f(cos(rad).toFloat() * (35f + Random.nextFloat() * 65f), sin(rad).toFloat() * (35f + Random.nextFloat() * 65f))
+            val deg = facingDeg + (Random.nextFloat() * 2f - 1f) * DETONATE_CONE_HALF_ANGLE_DEG * 0.92f
+            val rAng = Math.toRadians(deg.toDouble())
+            val dist = coneRange * (0.08f + Random.nextFloat() * 0.58f)
+            val pos = Vector2f(origin.x + cos(rAng).toFloat() * dist, origin.y + sin(rAng).toFloat() * dist)
+            val spd = 45f + Random.nextFloat() * 85f
+            val vel = Vector2f(cos(rAng).toFloat() * spd, sin(rAng).toFloat() * spd)
             BoxUtilCombatVfx.addNebulaParticle(
                 engine,
                 pos,
                 vel,
-                (75f + Random.nextFloat() * 65f) * scale,
-                1.85f,
-                0.15f,
-                0.45f,
-                1.45f + Random.nextFloat() * 0.65f,
-                Color(CrystalPalette.CHILL_CORE.red, CrystalPalette.CHILL_CORE.green, CrystalPalette.CHILL_CORE.blue, 130),
+                (52f + Random.nextFloat() * 38f) * scale,
+                1.95f,
+                0.34f,
+                0.30f,
+                1.25f + Random.nextFloat() * 0.55f,
+                Color(CrystalPalette.CHILL_CORE.red, CrystalPalette.CHILL_CORE.green, CrystalPalette.CHILL_CORE.blue, 96),
             )
         }
     }
 
     companion object {
-        private const val DETONATE_BASE_RADIUS = 340f
+        private const val DETONATE_CONICAL_BASE_RANGE = 400f
+        private const val DETONATE_CONE_HALF_ANGLE_DEG = 35f
     }
 }

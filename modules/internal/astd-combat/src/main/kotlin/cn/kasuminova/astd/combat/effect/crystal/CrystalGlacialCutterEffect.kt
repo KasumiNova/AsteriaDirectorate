@@ -2,13 +2,14 @@ package cn.kasuminova.astd.combat.effect.crystal
 
 import cn.kasuminova.astd.impl.combat.DcrDamageAttribution
 import cn.kasuminova.astd.impl.combat.ExplosionStrikeImpl
-import cn.kasuminova.astd.impl.render.CrystalBeamEndpointCap
 import cn.kasuminova.astd.impl.render.CrystalPalette
 import cn.kasuminova.astd.impl.render.CrystalVfxPrimitives
 import cn.kasuminova.astd.renderer.boxutil.BoxUtilCombatVfx
 import cn.kasuminova.astd.renderer.boxutil.pool.PooledCombatVfx
 import cn.kasuminova.astd.renderer.boxutil.pool.TrailLease
 import cn.kasuminova.astd.renderer.boxutil.pool.TrailLeaseSpec
+import cn.kasuminova.astd.renderer.shader.crystal.CrystalGlacialCutterBeamShader
+import cn.kasuminova.astd.renderer.shader.crystal.CrystalMuzzleFireShader
 import cn.kasuminova.astd.renderer.shader.crystal.PrismFocusReticleShader
 import com.fs.starfarer.api.Global
 import com.fs.starfarer.api.combat.BeamAPI
@@ -25,6 +26,7 @@ import java.awt.Color
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlin.random.Random
 
 class CrystalGlacialCutterBeamEffect : BeamEffectPlugin {
@@ -101,7 +103,7 @@ class CrystalGlacialCutterBeamEffect : BeamEffectPlugin {
         val beamFacing = VectorUtils.getAngle(beam.from, beam.to)
         val backLeft = beamFacing + 145f
         val backRight = beamFacing - 145f
-        CrystalVfxPrimitives.spawnHexShardBurst(
+        CrystalVfxPrimitives.spawnMixedShardBurst(
             engine = engine,
             center = beam.to,
             count = 4,
@@ -123,12 +125,12 @@ class CrystalGlacialCutterBeamEffect : BeamEffectPlugin {
             engine,
             Vector2f(beam.to),
             vel,
-            34f + Random.nextFloat() * 20f,
-            1.65f,
-            0.12f,
-            0.35f,
-            0.85f,
-            Color(230, 248, 255, 135),
+            26f + Random.nextFloat() * 16f,
+            1.95f,
+            0.34f,
+            0.28f,
+            0.90f,
+            Color(230, 248, 255, 108),
         )
     }
 
@@ -151,27 +153,14 @@ class CrystalGlacialCutterWeaponEffect : EveryFrameWeaponEffectPlugin {
     private enum class BeamPhase { IDLE, CHARGING, FIRING, FADING }
 
     private val reticleId = "hy_glacial_cutter_reticle:" + System.identityHashCode(this)
-    private val ringKey = "hy_glacial_cutter_ring:" + System.identityHashCode(this)
-    private var coreLease: TrailLease? = null
-    private var bladeLease: TrailLease? = null
-    private var mistLease: TrailLease? = null
+    private var beamSerial: Int = 0
+    private var activeFadeEntry: CrystalBeamFadeEntry? = null
+    private var lastBeam: BeamAPI? = null
     private var guideLease: TrailLease? = null
     private var phase: BeamPhase = BeamPhase.IDLE
     private var lastCharge: Float = 0f
-    private val chargeParticleInterval = IntervalUtil(0.03f, 0.05f)
-
-    private val endpointCap = CrystalBeamEndpointCap(
-        keyPrefix = "hy_glacial_cutter:" + System.identityHashCode(this),
-        coreColor = CrystalPalette.CHILL_CORE,
-        fringeColor = CrystalPalette.CHILL_MAIN,
-        startGlowSize = 22f,
-        startCrossLength = 148f,
-        startCrossWidth = 20f,
-        endGlowSize = 26f,
-        endCrossLength = 170f,
-        endCrossWidth = 22f,
-        useVoidField = false,
-    )
+    private val trailMistInterval = IntervalUtil(0.085f, 0.135f)
+    private val endShardInterval = IntervalUtil(0.06f, 0.09f)
 
     override fun advance(amount: Float, engine: CombatEngineAPI, weapon: WeaponAPI) {
         if (engine.isPaused) return
@@ -183,7 +172,7 @@ class CrystalGlacialCutterWeaponEffect : EveryFrameWeaponEffectPlugin {
         if ((!weapon.isFiring && !keepFading) || (charge <= 0.01f && !keepFading)) {
             if (phase != BeamPhase.IDLE) {
                 phase = BeamPhase.IDLE
-                releaseBeamVisuals()
+                releaseBeamVisuals(engine)
                 releaseGuideVisual()
             }
             lastCharge = charge
@@ -220,19 +209,19 @@ class CrystalGlacialCutterWeaponEffect : EveryFrameWeaponEffectPlugin {
             BeamPhase.FADING -> {
                 if (weapon.isFiring && charge > lastCharge + 1e-4f && weapon.cooldownRemaining <= 0.01f) {
                     phase = BeamPhase.CHARGING
-                    releaseBeamVisuals()
+                    releaseBeamVisuals(engine)
                 }
             }
         }
         lastCharge = charge
 
         if (phase == BeamPhase.CHARGING) {
-            advanceChargeVisuals(engine, amount, weapon, beam, charge)
+            advanceChargeVisuals(engine, weapon, beam, charge)
             return
         }
 
         if (!hasBeam) {
-            releaseBeamVisuals()
+            releaseBeamVisuals(engine)
             return
         }
 
@@ -240,42 +229,58 @@ class CrystalGlacialCutterWeaponEffect : EveryFrameWeaponEffectPlugin {
         val from = activeBeam.from
         val to = activeBeam.to
         val length = hypot((to.x - from.x).toDouble(), (to.y - from.y).toDouble()).toFloat()
-        if (length < 2f) {
-            releaseBeamVisuals()
+        if (!length.isFinite() || length < 2f) {
+            releaseBeamVisuals(engine)
             return
         }
+        if (activeBeam !== lastBeam) {
+            releaseBeamVisuals(engine)
+            lastBeam = activeBeam
+        }
+        val entry = ensureFadeEntry(engine)
         val facing = VectorUtils.getAngle(from, to)
         val alpha = activeBeam.brightness.coerceIn(0f, 1f)
 
-        val core = ensureLease(engine, coreLease, CrystalVfxPrimitives.BEAM_FACET_POOL_KEY, from, facing, length, 5.5f, CrystalPalette.CHILL_CORE, 520f) { coreLease = it }
-        val blade = ensureLease(engine, bladeLease, CrystalVfxPrimitives.BEAM_FACET_POOL_KEY, from, facing, length, 15f, CrystalPalette.CHILL_MAIN, 340f) { bladeLease = it }
-        val mist = ensureLease(engine, mistLease, CrystalVfxPrimitives.BEAM_MIST_POOL_KEY, from, facing, length, 26f, CrystalPalette.CHILL_MIST, 240f) { mistLease = it }
+        // Shader 两端在 v_uv.x = 0.032 / 0.968 对齐炮口与末端，沿轴向外扩保证精准贴合。
+        val pad = (length * 0.0342f).coerceIn(10f, 44f)
+        val drawLen = length + pad * 2f
+        val halfWidthWorld = drawLen * 0.5f
+        val halfHeightWorld = (activeBeam.width * 2.2f).coerceIn(58f, 64f)
+        val center = Vector2f((from.x + to.x) * 0.5f, (from.y + to.y) * 0.5f)
+        val aspect = (halfWidthWorld / halfHeightWorld).coerceAtLeast(1f)
+        val beamWidth = BASE_BEAM_WIDTH * (0.14f + 0.86f * sqrt(alpha))
+        val intensity = CrystalGlacialCutterBeamShader.DEFAULT_INTENSITY * alpha
 
-        core?.let { updateLease(it, from, facing, length, 5.5f * alpha.coerceAtLeast(0.40f), 0.82f * alpha, 0.48f * alpha); it.touch() }
-        blade?.let { updateLease(it, from, facing, length, 15f * alpha.coerceAtLeast(0.40f), 0.58f * alpha, 0.28f * alpha); it.touch() }
-        mist?.let { updateLease(it, from, facing, length, 26f * alpha.coerceAtLeast(0.40f), 0.30f * alpha, 0.12f * alpha); it.touch() }
-
-        CrystalVfxPrimitives.upsertBeamRings(
+        entry.updateActiveFrame(
             engine = engine,
-            key = ringKey,
             from = from,
             to = to,
-            spacing = 128f,
-            travelSpeed = 880f,
-            sideHalf = 19f,
-            alongHalf = 6f,
-            color = Color(CrystalPalette.CHILL_MAIN.red, CrystalPalette.CHILL_MAIN.green, CrystalPalette.CHILL_MAIN.blue, (118f * alpha).toInt().coerceIn(0, 255)),
-            headScale = 0.65f,
-            tailScale = 1.05f,
-            glowPower = 0.45f,
-            maxInstances = 28,
+            center = center,
+            facing = facing,
+            halfWidthWorld = halfWidthWorld,
+            halfHeightWorld = halfHeightWorld,
+            aspect = aspect,
+            beamWidth = beamWidth,
+            intensity = intensity,
+            muzzleAlpha = alpha,
         )
 
-        val hitScale = if (activeBeam.damageTarget != null) 1.25f else 0.85f
-        endpointCap.sync(engine, from, to, facing, alpha, endScale = hitScale)
+        if (amount > 0f && alpha > 0.25f && length >= 48f) {
+            trailMistInterval.advance(amount)
+            if (trailMistInterval.intervalElapsed()) {
+                spawnTrailingFrostMist(engine, from, to, length, alpha)
+            }
+        }
+
+        if (amount > 0f && alpha > 0.15f) {
+            endShardInterval.advance(amount)
+            if (endShardInterval.intervalElapsed()) {
+                spawnEndpointShards(engine, to, facing, hasTarget = activeBeam.damageTarget != null)
+            }
+        }
     }
 
-    private fun advanceChargeVisuals(engine: CombatEngineAPI, amount: Float, weapon: WeaponAPI, beam: BeamAPI?, charge: Float) {
+    private fun advanceChargeVisuals(engine: CombatEngineAPI, weapon: WeaponAPI, beam: BeamAPI?, charge: Float) {
         val muzzle = beam?.from ?: weapon.getFirePoint(0) ?: weapon.location
         val facing = if (beam != null) VectorUtils.getAngle(beam.from, beam.to) else weapon.currAngle
         PrismFocusReticleShader.upsert(
@@ -283,7 +288,7 @@ class CrystalGlacialCutterWeaponEffect : EveryFrameWeaponEffectPlugin {
             instanceId = reticleId,
             center = muzzle,
             facingDeg = facing,
-            radius = 56f,
+            radius = 72f,
             chargeLevel = charge,
             alphaMult = 0.94f,
             aspectFlat = 2.15f,
@@ -294,37 +299,84 @@ class CrystalGlacialCutterWeaponEffect : EveryFrameWeaponEffectPlugin {
         if (beam != null) {
             val len = hypot((beam.to.x - beam.from.x).toDouble(), (beam.to.y - beam.from.y).toDouble()).toFloat()
             if (len >= 4f) {
-                val guide = ensureLease(engine, guideLease, CrystalVfxPrimitives.BEAM_FACET_POOL_KEY, beam.from, facing, len, 1.8f, CrystalPalette.CHILL_MAIN, 420f) { guideLease = it }
-                guide?.let { updateLease(it, beam.from, facing, len, 1.4f + 1.2f * charge, 0.34f * charge, 0.16f * charge); it.touch() }
+                val guide = ensureGuideLease(engine, beam.from, facing, len)
+                guide?.let { updateGuideLease(it, beam.from, facing, len, 1.4f + 1.2f * charge, 0.34f * charge, 0.16f * charge); it.touch() }
             }
         }
-        chargeParticleInterval.advance(amount)
-        if (chargeParticleInterval.intervalElapsed()) {
-            repeat(2) {
-                val deg = facing + (Random.nextFloat() * 140f - 70f)
-                val rad = Math.toRadians(deg.toDouble())
-                val dist = 36f + Random.nextFloat() * 34f * (1.1f - charge * 0.5f)
-                val sx = muzzle.x + cos(rad).toFloat() * dist
-                val sy = muzzle.y + sin(rad).toFloat() * dist
-                val speed = dist / 0.22f
-                PooledCombatVfx.spawnSprite(
-                    engine = engine,
-                    key = CrystalVfxPrimitives.HEX_SHARD_POOL,
-                    x = sx,
-                    y = sy,
-                    velX = -cos(rad).toFloat() * speed,
-                    velY = -sin(rad).toFloat() * speed,
-                    facingDeg = BoxUtilCombatVfx.normalizeFacingDeg(deg + 180f),
-                    turnRateDeg = 220f,
-                    scaleX = 3.6f,
-                    scaleY = 3.6f,
-                    color = CrystalPalette.CHILL_CORE,
-                    emissiveColor = CrystalPalette.CHILL_MAIN,
-                    fadeIn = 0.03f,
-                    full = 0.12f,
-                    fadeOut = 0.08f,
-                )
-            }
+    }
+
+    private fun spawnTrailingFrostMist(
+        engine: CombatEngineAPI,
+        from: Vector2f,
+        to: Vector2f,
+        length: Float,
+        alpha: Float,
+    ) {
+        val dirX = (to.x - from.x) / length
+        val dirY = (to.y - from.y) / length
+        val perpX = -dirY
+        val perpY = dirX
+        val count = if (length > 520f && Random.nextBoolean()) 2 else 1
+        repeat(count) {
+            val t = 0.08f + Random.nextFloat() * 0.84f
+            val side = if (Random.nextBoolean()) 1f else -1f
+            val offset = (Random.nextFloat() * 10f) * side
+            val at = Vector2f(
+                from.x + dirX * (length * t) + perpX * offset,
+                from.y + dirY * (length * t) + perpY * offset,
+            )
+            val lateralSpeed = (12f + Random.nextFloat() * 22f) * side
+            val forwardSpeed = 24f + Random.nextFloat() * 44f
+            val vel = Vector2f(
+                dirX * forwardSpeed + perpX * lateralSpeed,
+                dirY * forwardSpeed + perpY * lateralSpeed,
+            )
+            val size = 20f + Random.nextFloat() * 14f
+            val color = Color(145, 228, 255, (88f * alpha).toInt().coerceIn(0, 255))
+            engine.addNebulaSmokeParticle(at, vel, size, 2.05f, 0.38f, 0.22f, 0.72f, color)
+        }
+    }
+
+    private fun spawnEndpointShards(
+        engine: CombatEngineAPI,
+        to: Vector2f,
+        facing: Float,
+        hasTarget: Boolean,
+    ) {
+        if (hasTarget) {
+            CrystalVfxPrimitives.spawnMixedShardBurst(
+                engine = engine,
+                center = to,
+                count = 2,
+                speedMin = 60f,
+                speedMax = 148f,
+                sizeMin = 4.5f,
+                sizeMax = 8.5f,
+                coreColor = CrystalPalette.CHILL_CORE,
+                fringeColor = CrystalPalette.CHILL_MAIN,
+                durationFullLo = 0.08f,
+                durationFullHi = 0.18f,
+                fadeOut = 0.24f,
+                spreadCenterDeg = facing + 180f,
+                spreadHalfAngleDeg = 70f,
+            )
+        } else {
+            val count = if (Random.nextFloat() < 0.5f) 2 else 3
+            CrystalVfxPrimitives.spawnMixedShardBurst(
+                engine = engine,
+                center = to,
+                count = count,
+                speedMin = 34f,
+                speedMax = 96f,
+                sizeMin = 4.2f,
+                sizeMax = 7.8f,
+                coreColor = CrystalPalette.CHILL_CORE,
+                fringeColor = CrystalPalette.CHILL_MAIN,
+                durationFullLo = 0.10f,
+                durationFullHi = 0.22f,
+                fadeOut = 0.26f,
+                spreadCenterDeg = null,
+            )
         }
     }
 
@@ -334,20 +386,33 @@ class CrystalGlacialCutterWeaponEffect : EveryFrameWeaponEffectPlugin {
     }
 
     private fun spawnFireBurst(engine: CombatEngineAPI, from: Vector2f, facing: Float) {
-        CrystalVfxPrimitives.spawnHexStarFlare(
+        CrystalVfxPrimitives.spawnDistortion(
             engine = engine,
             center = from,
-            baseAngleDeg = facing,
-            lengthStart = 64f,
-            lengthEnd = 128f,
-            width = 11f,
-            duration = 0.28f,
-            coreColor = CrystalPalette.CHILL_CORE_ASTD,
-            fringeColor = CrystalPalette.CHILL_MAIN_ASTD,
-            coreDiscSize = 42f,
-            glowPower = 0.25f,
+            sizeIn = 18f,
+            sizeFull = 108f,
+            sizeOut = 158f,
+            powerIn = 0.28f,
+            powerFull = 0.65f,
+            powerOut = 0.0f,
+            fadeIn = 0.04f,
+            full = 0.08f,
+            fadeOut = 0.24f,
+            innerHardness = 0.72f,
+            ringHardness = 0.52f,
         )
-        CrystalVfxPrimitives.spawnHexShardBurst(
+        CrystalMuzzleFireShader.emitBurst(
+            engine = engine,
+            muzzle = from,
+            facingDeg = facing,
+            halfWidthWorld = MUZZLE_BURST_HALF_WIDTH,
+            durationSeconds = 0.36f,
+            intensity = 1.0f,
+            coreColor = CrystalMuzzleFireShader.CHILL_CORE,
+            mainColor = CrystalMuzzleFireShader.CHILL_MAIN,
+            deepColor = CrystalMuzzleFireShader.CHILL_DEEP,
+        )
+        CrystalVfxPrimitives.spawnMixedShardBurst(
             engine = engine,
             center = from,
             count = 12,
@@ -365,46 +430,41 @@ class CrystalGlacialCutterWeaponEffect : EveryFrameWeaponEffectPlugin {
         )
     }
 
-    private fun ensureLease(
+    private fun ensureGuideLease(
         engine: CombatEngineAPI,
-        current: TrailLease?,
-        poolKey: cn.kasuminova.astd.renderer.boxutil.pool.TrailLeaseKey,
         from: Vector2f,
         facing: Float,
         length: Float,
-        width: Float,
-        color: Color,
-        texSpeed: Float,
-        assign: (TrailLease?) -> Unit,
     ): TrailLease? {
+        val current = guideLease
         if (current != null && current.active && !current.entity.hasDelete() && current.entity.isValid) return current
         val lease = PooledCombatVfx.checkoutTrail(
             engine,
-            poolKey,
+            CrystalVfxPrimitives.BEAM_FACET_POOL_KEY,
             TrailLeaseSpec(
                 location = Vector2f(from),
                 facingDeg = facing,
                 nodes = listOf(Vector2f(0f, 0f), Vector2f(length, 0f)),
-                startWidth = width,
-                endWidth = width * 0.88f,
-                coreColor = color,
+                startWidth = 1.8f,
+                endWidth = 1.8f * 0.88f,
+                coreColor = CrystalPalette.CHILL_MAIN,
                 fringeColor = CrystalPalette.CHILL_MAIN,
                 startAlpha = 0.9f,
                 endAlpha = 0.9f,
                 startEmissiveAlpha = 1.0f,
                 endEmissiveAlpha = 1.0f,
                 texturePixels = 220f,
-                textureSpeed = texSpeed,
+                textureSpeed = 420f,
                 watchdogHeartbeat = 0.15f,
                 watchdogFadeOut = 0.22f,
             ),
         )
-        if (lease == null) log.warn("[ASTD] 极寒切割刃束体租约检出失败")
-        assign(lease)
+        if (lease == null) log.warn("[ASTD] 极寒切割刃引导束租约检出失败")
+        guideLease = lease
         return lease
     }
 
-    private fun updateLease(lease: TrailLease, from: Vector2f, facing: Float, length: Float, width: Float, alpha: Float, emissive: Float) {
+    private fun updateGuideLease(lease: TrailLease, from: Vector2f, facing: Float, length: Float, width: Float, alpha: Float, emissive: Float) {
         val e = lease.entity
         val nodes = e.nodes
         if (nodes != null && nodes.size >= 2) {
@@ -422,17 +482,50 @@ class CrystalGlacialCutterWeaponEffect : EveryFrameWeaponEffectPlugin {
         e.endEmissiveAlpha = emissive
     }
 
-    private fun releaseBeamVisuals() {
-        coreLease?.release(0.22f)
-        bladeLease?.release(0.22f)
-        mistLease?.release(0.26f)
-        coreLease = null
-        bladeLease = null
-        mistLease = null
-        endpointCap.retire()
+    private fun ensureFadeEntry(engine: CombatEngineAPI): CrystalBeamFadeEntry {
+        activeFadeEntry?.takeIf { it.isActive }?.let { return it }
+        val keyPrefix = "hy_glacial_cutter:${System.identityHashCode(this)}:${++beamSerial}"
+        val entry = CrystalBeamFadeEntry(
+            instanceId = "$keyPrefix:shader",
+            muzzleSustain = CrystalBeamMuzzleSustainSpec(
+                instanceId = "$keyPrefix:muzzle",
+                halfWidthWorld = MUZZLE_SUSTAIN_HALF_WIDTH,
+                intensity = 0.94f,
+                coreColor = CrystalMuzzleFireShader.CHILL_CORE,
+                mainColor = CrystalMuzzleFireShader.CHILL_MAIN,
+                deepColor = CrystalMuzzleFireShader.CHILL_DEEP,
+            ),
+            fadeDuration = CrystalBeamFadeEntry.DEFAULT_FADE_DURATION,
+            upsertShader = { eng, id, center, facing, halfW, halfH, aspect, bw, intensity ->
+                CrystalGlacialCutterBeamShader.upsert(
+                    engine = eng,
+                    instanceId = id,
+                    center = center,
+                    facing = facing,
+                    halfWidthWorld = halfW,
+                    halfHeightWorld = halfH,
+                    aspect = aspect,
+                    beamWidth = bw,
+                    intensity = intensity,
+                )
+            },
+            removeShader = { eng, handle -> CrystalGlacialCutterBeamShader.remove(eng, handle) },
+        )
+        CrystalBeamFadeGuardian.ensure(engine).register(entry)
+        activeFadeEntry = entry
+        return entry
+    }
+
+    private fun releaseBeamVisuals(engine: CombatEngineAPI) {
+        activeFadeEntry?.finishOrFadeOut(engine)
+        activeFadeEntry = null
+        lastBeam = null
     }
 
     companion object {
         private val log = Global.getLogger(CrystalGlacialCutterWeaponEffect::class.java)
+        private const val BASE_BEAM_WIDTH = 1.05f
+        private const val MUZZLE_BURST_HALF_WIDTH = 92f
+        private const val MUZZLE_SUSTAIN_HALF_WIDTH = 78f
     }
 }

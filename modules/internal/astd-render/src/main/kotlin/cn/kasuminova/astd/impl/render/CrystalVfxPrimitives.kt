@@ -9,12 +9,10 @@ import cn.kasuminova.astd.renderer.boxutil.pool.TrailLeaseSpec
 import cn.kasuminova.astd.renderer.effect.explosion.BloomFlareVfxImpl
 import cn.kasuminova.astd.renderer.effect.projectile.beam.AttachedBeamSpriteRingRenderer
 import cn.kasuminova.astd.renderer.effect.projectile.beam.BeamLineUtil
-import cn.kasuminova.astd.renderer.shader.crystal.NegentropyCollapseFieldShader
 import com.fs.starfarer.api.Global
 import com.fs.starfarer.api.combat.CombatEngineAPI
 import com.fs.starfarer.api.combat.CombatEngineLayers
 import org.boxutil.units.standard.entity.DistortionEntity
-import org.boxutil.units.standard.entity.FlareEntity
 import org.lwjgl.util.vector.Vector2f
 import java.awt.Color
 import kotlin.math.cos
@@ -40,6 +38,7 @@ object CrystalPalette {
     const val TEX_TRAIL_FACET = "graphics/fx/astd_trails_crystal_facet.png"
     const val TEX_TRAIL_MIST = "graphics/fx/astd_trails_frost_mist.png"
     const val TEX_SHARD_HEX = "graphics/fx/astd_shard_hex_crystal.png"
+    const val TEX_SHARD_TRI = "graphics/fx/astd_shard_tri.png"
     const val TEX_BOLT_SPEAR = "graphics/fx/astd_bolt_crystal_spear.png"
 }
 
@@ -50,6 +49,13 @@ object CrystalVfxPrimitives {
 
     val HEX_SHARD_POOL = PooledCombatVfx.SpritePoolKey(
         spritePath = CrystalPalette.TEX_SHARD_HEX,
+        layer = CombatEngineLayers.ABOVE_SHIPS_AND_MISSILES_LAYER,
+        glowPower = 0.25f,
+        capacity = 2048,
+    )
+
+    val TRI_SHARD_POOL = PooledCombatVfx.SpritePoolKey(
+        spritePath = CrystalPalette.TEX_SHARD_TRI,
         layer = CombatEngineLayers.ABOVE_SHIPS_AND_MISSILES_LAYER,
         glowPower = 0.25f,
         capacity = 2048,
@@ -84,6 +90,7 @@ object CrystalVfxPrimitives {
             CrystalPalette.TEX_TRAIL_FACET,
             CrystalPalette.TEX_TRAIL_MIST,
             CrystalPalette.TEX_SHARD_HEX,
+            CrystalPalette.TEX_SHARD_TRI,
             CrystalPalette.TEX_BOLT_SPEAR,
         )
         val settings = Global.getSettings()
@@ -179,6 +186,81 @@ object CrystalVfxPrimitives {
         spreadHalfAngleDeg: Float = 180f,
         random: Random = Random.Default,
     ) {
+        spawnShardBurst(
+            engine = engine,
+            center = center,
+            count = count,
+            speedMin = speedMin,
+            speedMax = speedMax,
+            sizeMin = sizeMin,
+            sizeMax = sizeMax,
+            coreColor = coreColor,
+            fringeColor = fringeColor,
+            durationFullLo = durationFullLo,
+            durationFullHi = durationFullHi,
+            fadeOut = fadeOut,
+            spreadCenterDeg = spreadCenterDeg,
+            spreadHalfAngleDeg = spreadHalfAngleDeg,
+            random = random,
+            poolSelector = { HEX_SHARD_POOL },
+        )
+    }
+
+    fun spawnMixedShardBurst(
+        engine: CombatEngineAPI,
+        center: Vector2f,
+        count: Int,
+        speedMin: Float,
+        speedMax: Float,
+        sizeMin: Float,
+        sizeMax: Float,
+        coreColor: Color,
+        fringeColor: Color,
+        durationFullLo: Float = 0.16f,
+        durationFullHi: Float = 0.34f,
+        fadeOut: Float = 0.36f,
+        spreadCenterDeg: Float? = null,
+        spreadHalfAngleDeg: Float = 180f,
+        random: Random = Random.Default,
+    ) {
+        spawnShardBurst(
+            engine = engine,
+            center = center,
+            count = count,
+            speedMin = speedMin,
+            speedMax = speedMax,
+            sizeMin = sizeMin,
+            sizeMax = sizeMax,
+            coreColor = coreColor,
+            fringeColor = fringeColor,
+            durationFullLo = durationFullLo,
+            durationFullHi = durationFullHi,
+            fadeOut = fadeOut,
+            spreadCenterDeg = spreadCenterDeg,
+            spreadHalfAngleDeg = spreadHalfAngleDeg,
+            random = random,
+            poolSelector = { if (random.nextFloat() < 0.55f) TRI_SHARD_POOL else HEX_SHARD_POOL },
+        )
+    }
+
+    private inline fun spawnShardBurst(
+        engine: CombatEngineAPI,
+        center: Vector2f,
+        count: Int,
+        speedMin: Float,
+        speedMax: Float,
+        sizeMin: Float,
+        sizeMax: Float,
+        coreColor: Color,
+        fringeColor: Color,
+        durationFullLo: Float,
+        durationFullHi: Float,
+        fadeOut: Float,
+        spreadCenterDeg: Float?,
+        spreadHalfAngleDeg: Float,
+        random: Random,
+        poolSelector: () -> PooledCombatVfx.SpritePoolKey,
+    ) {
         repeat(count) {
             val deg = if (spreadCenterDeg != null) {
                 spreadCenterDeg + (random.nextFloat() * 2f - 1f) * spreadHalfAngleDeg
@@ -194,7 +276,7 @@ object CrystalVfxPrimitives {
             val spin = (140f + random.nextFloat() * 380f) * if (random.nextBoolean()) 1f else -1f
             PooledCombatVfx.spawnSprite(
                 engine = engine,
-                key = HEX_SHARD_POOL,
+                key = poolSelector(),
                 x = center.x + (random.nextFloat() - 0.5f) * 8f,
                 y = center.y + (random.nextFloat() - 0.5f) * 8f,
                 velX = (cos(rad) * speed).toFloat(),
@@ -338,179 +420,4 @@ object CrystalVfxPrimitives {
     }
 
     private val HEX_STAR_ANGLES = floatArrayOf(0f, 60f, 120f)
-}
-
-/**
- * 寒曜光束起终点遮盖器。克制平滑圆盘避免过曝白球，以大尺度彩色尖锐星芒（SHARP_DISC）
- * 作为端点视觉主角，并支持可选暗渊场覆盖光束实体切面。
- */
-class CrystalBeamEndpointCap(
-    private val keyPrefix: String,
-    private val coreColor: Color,
-    private val fringeColor: Color,
-    private val startGlowSize: Float,
-    private val startCrossLength: Float,
-    private val startCrossWidth: Float,
-    private val endGlowSize: Float,
-    private val endCrossLength: Float,
-    private val endCrossWidth: Float,
-    private val useVoidField: Boolean = false,
-) {
-    private var startGlow: FlareEntity? = null
-    private var startCrossA: FlareEntity? = null
-    private var startCrossB: FlareEntity? = null
-    private var endGlow: FlareEntity? = null
-    private var endCrossA: FlareEntity? = null
-    private var endCrossB: FlareEntity? = null
-    private var endCrossC: FlareEntity? = null
-
-    fun sync(
-        engine: CombatEngineAPI,
-        from: Vector2f,
-        to: Vector2f,
-        facingDeg: Float,
-        alphaMul: Float,
-        endScale: Float = 1f,
-    ) {
-        val alpha = alphaMul.coerceIn(0f, 1f)
-        if (alpha <= 0.01f) {
-            retire()
-            return
-        }
-        val normFacing = BoxUtilCombatVfx.normalizeFacingDeg(facingDeg)
-        val perpFacing = BoxUtilCombatVfx.normalizeFacingDeg(facingDeg + 90f)
-
-        val sg = ensureFlare(engine, startGlow, true, startGlowSize, startGlowSize) { startGlow = it }
-        val sca = ensureFlare(engine, startCrossA, false, startCrossLength, startCrossWidth) { startCrossA = it }
-        val scb = ensureFlare(engine, startCrossB, false, startCrossLength * 0.72f, startCrossWidth * 0.85f) { startCrossB = it }
-        val eg = ensureFlare(engine, endGlow, true, endGlowSize * endScale, endGlowSize * endScale) { endGlow = it }
-        val eca = ensureFlare(engine, endCrossA, false, endCrossLength * endScale, endCrossWidth * endScale) { endCrossA = it }
-        val ecb = ensureFlare(engine, endCrossB, false, endCrossLength * endScale * 0.92f, endCrossWidth * endScale * 0.95f) { endCrossB = it }
-        val ecc = ensureFlare(engine, endCrossC, false, endCrossLength * endScale * 0.80f, endCrossWidth * endScale * 0.88f) { endCrossC = it }
-
-        updateFlare(sg, from, 0f, alpha * 0.58f, startGlowSize, startGlowSize)
-        updateFlare(sca, from, perpFacing, alpha * 0.96f, startCrossLength, startCrossWidth)
-        updateFlare(scb, from, normFacing, alpha * 0.82f, startCrossLength * 0.72f, startCrossWidth * 0.85f)
-
-        updateFlare(eg, to, 0f, alpha * 0.60f, endGlowSize * endScale, endGlowSize * endScale)
-        updateFlare(eca, to, BoxUtilCombatVfx.normalizeFacingDeg(normFacing + 60f), alpha * 0.98f, endCrossLength * endScale, endCrossWidth * endScale)
-        updateFlare(ecb, to, BoxUtilCombatVfx.normalizeFacingDeg(normFacing + 120f), alpha * 0.94f, endCrossLength * endScale * 0.92f, endCrossWidth * endScale * 0.95f)
-        updateFlare(ecc, to, normFacing, alpha * 0.82f, endCrossLength * endScale * 0.80f, endCrossWidth * endScale * 0.88f)
-
-        if (useVoidField) {
-            NegentropyCollapseFieldShader.upsert(
-                engine = engine,
-                instanceId = "$keyPrefix:start_void",
-                center = from,
-                radius = startGlowSize * 1.45f,
-                alphaMult = alpha * 0.72f,
-                pulse = 0.55f,
-                coreColor = coreColor,
-                accentColor = fringeColor,
-            )
-            NegentropyCollapseFieldShader.upsert(
-                engine = engine,
-                instanceId = "$keyPrefix:end_void",
-                center = to,
-                radius = endGlowSize * endScale * 1.65f,
-                alphaMult = alpha * 0.78f,
-                pulse = 0.75f,
-                coreColor = coreColor,
-                accentColor = fringeColor,
-            )
-        }
-    }
-
-    fun retire() {
-        retireFlare(startGlow)
-        retireFlare(startCrossA)
-        retireFlare(startCrossB)
-        retireFlare(endGlow)
-        retireFlare(endCrossA)
-        retireFlare(endCrossB)
-        retireFlare(endCrossC)
-        startGlow = null
-        startCrossA = null
-        startCrossB = null
-        endGlow = null
-        endCrossA = null
-        endCrossB = null
-        endCrossC = null
-    }
-
-    private fun ensureFlare(
-        engine: CombatEngineAPI,
-        current: FlareEntity?,
-        smooth: Boolean,
-        w: Float,
-        h: Float,
-        assign: (FlareEntity?) -> Unit,
-    ): FlareEntity? {
-        if (current != null && !current.hasDelete()) return current
-        BoxUtilCombatVfx.ensureReady(engine)
-        val capCore = coreColor
-        val capFringe = fringeColor
-        val f = try {
-            FlareEntity().apply {
-                setLayer(CombatEngineLayers.ABOVE_SHIPS_AND_MISSILES_LAYER)
-                setAdditiveBlend()
-                if (smooth) {
-                    setSmooth()
-                    setSize(w, h)
-                    autoAspect()
-                    // 平滑底盘只作克制主色托底，杜绝过曝纯白球
-                    setCoreColor(Color(capFringe.red, capFringe.green, capFringe.blue, 128))
-                    setFringeColor(Color(capFringe.red, capFringe.green, capFringe.blue, 58))
-                    glowPower = 0.16f
-                } else {
-                    setSharpDisc()
-                    setSize(w, h)
-                    autoAspect()
-                    // 尖锐星芒采用主色倾向高饱和芯 + 饱满锐度盘厚，成为端点主角
-                    val tintedCore = Color(
-                        ((capCore.red * 0.55f + capFringe.red * 0.45f).toInt()).coerceIn(0, 255),
-                        ((capCore.green * 0.55f + capFringe.green * 0.45f).toInt()).coerceIn(0, 255),
-                        ((capCore.blue * 0.55f + capFringe.blue * 0.45f).toInt()).coerceIn(0, 255),
-                        240,
-                    )
-                    setCoreColor(tintedCore)
-                    setFringeColor(Color(capFringe.red, capFringe.green, capFringe.blue, 245))
-                    glowPower = 0.66f
-                    discRatio = 2.6f
-                }
-                setGlobalTimer(0f, KEEPALIVE, FADE_OUT)
-            }
-        } catch (t: Throwable) {
-            log.warn("[ASTD] 寒曜光束端点遮盖 FlareEntity 创建失败（key=$keyPrefix），跳过该层", t)
-            assign(null)
-            return null
-        }
-        val state = BoxUtilCombatVfx.addEntity(engine, f)
-        if (state != 0) {
-            log.warn("[ASTD] 寒曜光束端点遮盖 FlareEntity 注册失败（addEntity 返回 $state，key=$keyPrefix）")
-            f.delete()
-            assign(null)
-            return null
-        }
-        assign(f)
-        return f
-    }
-
-    private fun updateFlare(entity: FlareEntity?, pos: Vector2f, facingDeg: Float, alpha: Float, w: Float, h: Float) {
-        if (entity == null) return
-        entity.setStateVanilla(pos, facingDeg)
-        entity.setSize(w, h)
-        entity.globalAlpha = alpha
-        entity.setGlobalTimer(0f, KEEPALIVE, FADE_OUT)
-    }
-
-    private fun retireFlare(entity: FlareEntity?) {
-        entity?.setGlobalTimer(0f, 0.01f, FADE_OUT)
-    }
-
-    companion object {
-        private val log = Global.getLogger(CrystalBeamEndpointCap::class.java)
-        private const val KEEPALIVE = 0.14f
-        private const val FADE_OUT = 0.22f
-    }
 }

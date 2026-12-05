@@ -1,6 +1,9 @@
 package cn.kasuminova.astd.combat.effect.crystal
 
+import kotlin.math.asin
+import kotlin.math.atan2
 import kotlin.math.floor
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
@@ -173,5 +176,32 @@ object CrystalWeaponMath {
         val falloff = (1f - (distance / radius).coerceIn(0f, 1f))
         val massScale = (1600f / max(targetMass, 220f)).coerceIn(0.28f, 2.2f)
         return min(340f, 165f * falloff * massScale)
+    }
+
+    fun isWithinConeShockwave(
+        originX: Float,
+        originY: Float,
+        facingDeg: Float,
+        coneRange: Float,
+        halfAngleDeg: Float,
+        targetX: Float,
+        targetY: Float,
+        targetRadius: Float,
+    ): Boolean {
+        if (!coneRange.isFinite() || coneRange <= 0f) return false
+        if (!halfAngleDeg.isFinite() || halfAngleDeg <= 0f) return false
+        val safeRadius = targetRadius.coerceAtLeast(0f)
+        val dx = (targetX - originX).toDouble()
+        val dy = (targetY - originY).toDouble()
+        val dist = hypot(dx, dy)
+        val surfaceDist = (dist - safeRadius).coerceAtLeast(0.0)
+        if (surfaceDist > coneRange.toDouble()) return false
+        if (dist <= safeRadius + 1e-3) return true
+
+        val targetAngleDeg = Math.toDegrees(atan2(dy, dx))
+        var diff = ((targetAngleDeg - facingDeg.toDouble()) % 360.0 + 540.0) % 360.0 - 180.0
+        if (diff < 0.0) diff = -diff
+        val angularRadiusDeg = Math.toDegrees(asin((safeRadius / dist).coerceIn(0.0, 1.0)))
+        return diff <= halfAngleDeg.toDouble() + angularRadiusDeg
     }
 }

@@ -641,6 +641,7 @@ object PrismFocusReticleShader {
             ShaderUniformDefinition("forward", ShaderUniformType.Vec2),
             ShaderUniformDefinition("color", ShaderUniformType.Vec4),
             ShaderUniformDefinition("accentColor", ShaderUniformType.Vec4),
+            ShaderUniformDefinition("deepColor", ShaderUniformType.Vec4),
         ),
     )
 
@@ -660,9 +661,6 @@ object PrismFocusReticleShader {
         renderRadius = 72f,
     )
 
-    /**
-     * [aspectFlat] 控制横扁度：1.0 为正六方锁定阵，>1.0（如 2.2）为极寒切割刃横向扁平聚焦刃口。
-     */
     fun upsert(
         engine: CombatEngineAPI,
         instanceId: String,
@@ -675,7 +673,14 @@ object PrismFocusReticleShader {
         coreColor: Color = Color(230, 248, 255, 255),
         accentColor: Color = Color(115, 228, 255, 255),
         renderOrder: Int = 230,
+        deepColor: Color = deriveDeepColor(accentColor),
     ) {
+        require(facingDeg.isFinite()) { "Prism focus reticle facingDeg must be finite: $facingDeg" }
+        require(radius.isFinite()) { "Prism focus reticle radius must be finite: $radius" }
+        require(chargeLevel.isFinite()) { "Prism focus reticle chargeLevel must be finite: $chargeLevel" }
+        require(alphaMult.isFinite()) { "Prism focus reticle alphaMult must be finite: $alphaMult" }
+        require(aspectFlat.isFinite()) { "Prism focus reticle aspectFlat must be finite: $aspectFlat" }
+
         val t = chargeLevel.coerceIn(0f, 1f)
         if (alphaMult <= 0.005f || t <= 0.005f) return
         val safeRadius = radius.coerceAtLeast(18f)
@@ -700,11 +705,19 @@ object PrismFocusReticleShader {
                     "forward" to ShaderUniformValue.Vec2(cos(rad).toFloat(), sin(rad).toFloat()),
                     "color" to toVec4(coreColor),
                     "accentColor" to toVec4(accentColor),
+                    "deepColor" to toVec4(deepColor),
                 ),
             ),
             renderOrder = renderOrder,
         )
     }
+
+    private fun deriveDeepColor(accent: Color): Color = Color(
+        (accent.red * 0.34f).toInt().coerceIn(0, 255),
+        (accent.green * 0.56f).toInt().coerceIn(0, 255),
+        (accent.blue * 0.88f).toInt().coerceIn(0, 255),
+        accent.alpha,
+    )
 
     // NOTE: GLSL comments must be ASCII only for Starsector OpenGL lexer compatibility.
     private const val FRAGMENT_PRISM_RETICLE = """
@@ -715,60 +728,218 @@ object PrismFocusReticleShader {
         uniform vec2 u_forward;
         uniform vec4 u_color;
         uniform vec4 u_accentColor;
+        uniform vec4 u_deepColor;
 
         varying vec2 v_uv;
 
-        float hexDist(vec2 p) {
-          vec2 q = abs(p);
-          return max(q.y, q.x * 0.8660254 + q.y * 0.5);
+        float pfr_sq(float v) {
+          return v * v;
         }
 
-        vec2 rot2(vec2 p, float a) {
-          float c = cos(a);
-          float s = sin(a);
-          return vec2(p.x * c - p.y * s, p.x * s + p.y * c);
+        float pfr_hash(vec2 p) {
+          p = fract(p * vec2(127.1, 311.7));
+          p += dot(p, p + 34.23);
+          return fract(p.x * p.y);
         }
 
-        float safeAtan(vec2 v) {
-          return (abs(v.x) + abs(v.y) < 0.0001) ? 0.0 : atan(v.y, v.x);
+        float pfr_vnoise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          float a = pfr_hash(i);
+          float b = pfr_hash(i + vec2(1.0, 0.0));
+          float c = pfr_hash(i + vec2(0.0, 1.0));
+          float d = pfr_hash(i + vec2(1.0, 1.0));
+          return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+        }
+
+        float pfr_hexProj(float dx, float y, float tiltX, float r, float rot) {
+          vec2 q = vec2(dx / max(tiltX, 0.001), y / max(r, 0.001));
+          float c = cos(rot);
+          float s = sin(rot);
+          vec2 rq = vec2(q.x * c - q.y * s, q.x * s + q.y * c);
+          vec2 a = abs(rq);
+          return max(a.y, a.x * 0.8660254 + a.y * 0.5);
+        }
+
+        float pfr_hexAngle(float dx, float y, float tiltX, float r, float rot) {
+          vec2 q = vec2(dx / max(tiltX, 0.001), y / max(r, 0.001));
+          float c = cos(rot);
+          float s = sin(rot);
+          vec2 rq = vec2(q.x * c - q.y * s, q.x * s + q.y * c);
+          return (length(rq) > 0.0001) ? atan(rq.y, rq.x) : 0.0;
+        }
+
+        vec3 pfr_evalRings(vec2 p, float t, float ease, float time, float tiltBase, vec3 coreColor, vec3 mainColor, vec3 deepColor) {
+          float lockStage = smoothstep(0.76, 1.0, t);
+          float jitter = sin(time * 36.0) * 0.008 * lockStage;
+          float eps = 0.003;
+
+          vec3 acc = vec3(0.0);
+
+          // Layer 1: outer segmented focus ring + corner brackets
+          float x1 = mix(0.34, 0.18, ease);
+          float r1 = mix(0.74, 0.44, ease) + jitter * 0.5;
+          float rot1 = (1.0 - ease) * 0.85;
+          float tilt1 = r1 * tiltBase;
+          float dx1 = p.x - x1;
+          float d1 = pfr_hexProj(dx1, p.y, tilt1, r1, rot1) - 1.0;
+          float gx1 = (pfr_hexProj(dx1 + eps, p.y, tilt1, r1, rot1) - pfr_hexProj(dx1 - eps, p.y, tilt1, r1, rot1)) / (2.0 * eps);
+          float gy1 = (pfr_hexProj(dx1, p.y + eps, tilt1, r1, rot1) - pfr_hexProj(dx1, p.y - eps, tilt1, r1, rot1)) / (2.0 * eps);
+          float grad1 = max(length(vec2(gx1, gy1)), 0.5);
+          float dist1 = abs(d1) / grad1;
+          float ang1 = pfr_hexAngle(dx1, p.y, tilt1, r1, rot1);
+          float segMask1 = 0.34 + 0.66 * smoothstep(0.18, 0.44, 0.5 + 0.5 * cos(ang1 * 6.0));
+          float corner1 = pow(max(0.5 + 0.5 * cos(ang1 * 6.0), 0.0001), 7.0);
+          float depth1 = mix(0.48, 1.16, smoothstep(-tilt1 * 0.72, tilt1 * 0.72, dx1));
+          float line1 = exp(-pfr_sq(dist1 / 0.0145)) * segMask1;
+          float glow1 = exp(-pfr_sq(dist1 / 0.042)) * 0.36;
+          float bracketDist = abs(pfr_hexProj(dx1, p.y, tilt1 * 1.12, r1 * 1.12, rot1) - 1.0) / max(grad1 * 0.89, 0.5);
+          float bracket1 = exp(-pfr_sq(bracketDist / 0.012)) * pow(max(0.5 + 0.5 * cos(ang1 * 6.0), 0.0001), 10.0) * 0.88;
+          acc += (deepColor * glow1 * 0.70 + mainColor * (line1 * 0.86 + glow1 * 0.55 + bracket1 * 0.90) + coreColor * (line1 * corner1 * 0.85 + bracket1 * 0.45)) * depth1;
+
+          // Layer 2: mid primary ring + 30-deg inner prism
+          float x2 = mix(0.18, 0.085, ease);
+          float r2 = mix(0.52, 0.29, ease) - jitter * 0.4;
+          float rot2 = -(1.0 - ease) * 1.0472;
+          float tilt2 = r2 * tiltBase;
+          float dx2 = p.x - x2;
+          float d2 = pfr_hexProj(dx2, p.y, tilt2, r2, rot2) - 1.0;
+          float gx2 = (pfr_hexProj(dx2 + eps, p.y, tilt2, r2, rot2) - pfr_hexProj(dx2 - eps, p.y, tilt2, r2, rot2)) / (2.0 * eps);
+          float gy2 = (pfr_hexProj(dx2, p.y + eps, tilt2, r2, rot2) - pfr_hexProj(dx2, p.y - eps, tilt2, r2, rot2)) / (2.0 * eps);
+          float grad2 = max(length(vec2(gx2, gy2)), 0.5);
+          float dist2 = abs(d2) / grad2;
+          float ang2 = pfr_hexAngle(dx2, p.y, tilt2, r2, rot2);
+          float corner2 = pow(max(0.5 + 0.5 * cos(ang2 * 6.0), 0.0001), 7.5);
+          float depth2 = mix(0.52, 1.18, smoothstep(-tilt2 * 0.72, tilt2 * 0.72, dx2));
+          float line2 = exp(-pfr_sq(dist2 / 0.014));
+          float glow2 = exp(-pfr_sq(dist2 / 0.038)) * 0.40;
+          float innerEcho2 = exp(-pfr_sq(abs(pfr_hexProj(dx2, p.y, tilt2 * 0.84, r2 * 0.84, rot2 + 0.5236) - 1.0) / max(grad2 * 1.19, 0.5) / 0.011)) * 0.52;
+          acc += (deepColor * glow2 * 0.65 + mainColor * (line2 * 0.92 + glow2 * 0.60 + innerEcho2 * 0.88) + coreColor * (line2 * (0.36 + 0.72 * corner2) + innerEcho2 * 0.28)) * depth2;
+
+          // Layer 3: muzzle inner compression ring + full-charge fill
+          float x3 = mix(0.04, 0.0, ease);
+          float r3 = mix(0.30, 0.135, ease) + jitter * 0.3;
+          float rot3 = (1.0 - ease) * 1.25;
+          float tilt3 = r3 * tiltBase;
+          float dx3 = p.x - x3;
+          float h3 = pfr_hexProj(dx3, p.y, tilt3, r3, rot3);
+          float gx3 = (pfr_hexProj(dx3 + eps, p.y, tilt3, r3, rot3) - pfr_hexProj(dx3 - eps, p.y, tilt3, r3, rot3)) / (2.0 * eps);
+          float gy3 = (pfr_hexProj(dx3, p.y + eps, tilt3, r3, rot3) - pfr_hexProj(dx3, p.y - eps, tilt3, r3, rot3)) / (2.0 * eps);
+          float grad3 = max(length(vec2(gx3, gy3)), 0.5);
+          float dist3 = abs(h3 - 1.0) / grad3;
+          float depth3 = mix(0.58, 1.20, smoothstep(-tilt3 * 0.72, tilt3 * 0.72, dx3));
+          float line3 = exp(-pfr_sq(dist3 / 0.0135)) * (0.85 + 0.45 * t);
+          float glow3 = exp(-pfr_sq(dist3 / 0.036)) * 0.44;
+          float fill3 = (1.0 - smoothstep(0.84, 1.06, h3)) * (0.14 + 0.38 * t * t);
+          acc += (deepColor * (glow3 * 0.60 + fill3 * 0.55) + mainColor * (line3 * 0.88 + glow3 * 0.65 + fill3 * 0.72) + coreColor * (line3 * 0.68 + fill3 * 0.45)) * depth3;
+
+          return acc;
+        }
+
+        vec3 pfr_evalStreamsAndCore(vec2 p, float t, float time, vec3 coreColor, vec3 mainColor, vec3 deepColor) {
+          float pr = length(p);
+          float pang = (pr > 0.0001) ? atan(p.y, p.x) : 0.0;
+          float fwdSector = 1.0 - smoothstep(0.45, 1.36, abs(pang));
+
+          // Fine centripetal convergence filaments in forward sector
+          float streamEnv = smoothstep(0.08, 0.22, pr) * (1.0 - smoothstep(0.56, 0.84, pr)) * fwdSector;
+          float spoke = pow(max(0.5 + 0.5 * cos(pang * 10.0 + sin(pr * 5.0 - time * 3.0) * 0.22), 0.0001), 16.0);
+          float flow = 0.42 + 0.58 * sin(pr * 18.0 + time * 14.0 + pang * 2.0);
+          float filaments = streamEnv * spoke * flow * (0.45 + 0.75 * t);
+
+          // 16 procedural fine crystal motes dragged into muzzle
+          vec3 moteAcc = vec3(0.0);
+          for (int i = 0; i < 16; i++) {
+            float fi = float(i);
+            float h1 = pfr_hash(vec2(fi, 1.37));
+            float h2 = pfr_hash(vec2(fi, 7.91));
+            float h3 = pfr_hash(vec2(fi, 19.43));
+
+            float ang = (h1 * 2.0 - 1.0) * 1.18;
+            float speed = mix(0.85, 1.55, h2);
+            float life = fract(time * speed + h3);
+            float dist = mix(0.82, 0.06, pow(max(life, 0.0001), 0.72));
+            vec2 uDir = vec2(cos(ang), sin(ang));
+            vec2 vDir = vec2(-uDir.y, uDir.x);
+            vec2 rel = p - uDir * dist;
+            float dl = dot(rel, uDir);
+            float dt = dot(rel, vDir);
+
+            float tailW = (dl > 0.0) ? 0.075 : 0.018;
+            float streak = exp(-(pfr_sq(dl / tailW) + pfr_sq(dt / 0.009)));
+            float crystal = exp(-(abs(dl) / 0.018 + abs(dt) / 0.012));
+            float env = smoothstep(0.0, 0.14, life) * (1.0 - smoothstep(0.82, 1.0, life));
+            moteAcc += (mainColor * streak * 0.75 + coreColor * crystal * 1.15) * env * mix(0.55, 1.0, h2);
+          }
+
+          // Restrained forward aiming filament
+          float guideLine = exp(-pfr_sq(p.y / mix(0.016, 0.009, t)))
+                          * smoothstep(-0.02, 0.06, p.x)
+                          * (1.0 - smoothstep(0.58, 0.86, p.x))
+                          * (0.28 + 0.60 * t);
+
+          // Compact muzzle diamond star core
+          float diamondR = abs(p.x) / mix(0.11, 0.075, t) + abs(p.y) / mix(0.085, 0.058, t);
+          float diamondCore = exp(-pfr_sq(diamondR)) * (0.55 + 1.05 * t * t);
+          float starH = exp(-pfr_sq(p.y / 0.014)) * exp(-pfr_sq(p.x / mix(0.16, 0.26, t))) * (0.45 + 0.55 * t);
+          float starV = exp(-pfr_sq(p.x / 0.014)) * exp(-pfr_sq(p.y / mix(0.14, 0.24, t))) * (0.45 + 0.55 * t);
+          float coreHalo = exp(-pfr_sq(pr / mix(0.22, 0.15, t))) * (0.30 + 0.52 * t);
+
+          return deepColor * (coreHalo * 0.72 + filaments * 0.30)
+               + mainColor * (filaments * 0.85 + guideLine * 0.78 + coreHalo * 0.55 + (starH + starV) * 0.65)
+               + coreColor * (diamondCore + guideLine * 0.45 + (starH + starV) * 0.55 + filaments * 0.30)
+               + moteAcc * (0.42 + 0.65 * t);
+        }
+
+        vec3 pfr_evalFrostMist(vec2 p, float t, float ease, float time, vec3 coreColor, vec3 mainColor, vec3 deepColor) {
+          vec2 mp = p - vec2(0.07, 0.0);
+          float mr = length(mp);
+          float mang = (mr > 0.0001) ? atan(mp.y, mp.x) : 0.0;
+
+          vec2 nCoord1 = vec2(mr * 4.2 + time * 1.45, mang * 2.4 + mr * 1.6);
+          float n1 = pfr_vnoise(nCoord1);
+          vec2 nCoord2 = vec2(mr * 6.8 + time * 2.25 + n1 * 0.8, mang * 3.8 - mr * 1.2 + 2.7);
+          float n2 = pfr_vnoise(nCoord2);
+          float mistField = smoothstep(0.26, 0.82, n1 * 0.55 + n2 * 0.45);
+
+          float spread = mix(0.56, 0.40, ease);
+          float radial = exp(-pow(max(mr / max(spread, 0.12), 0.0001), 1.75));
+          float density = radial * mistField * (0.30 + 0.36 * t);
+
+          return deepColor * (density * 0.90)
+               + mainColor * (density * 0.62)
+               + coreColor * (density * n2 * 0.24);
         }
 
         void main() {
           vec2 raw = (v_uv * 2.0 - 1.0) * 1.12;
           vec2 fwd = normalize(u_forward + vec2(0.0001, 0.0));
           vec2 right = vec2(-fwd.y, fwd.x);
-          vec2 local = vec2(dot(raw, fwd), dot(raw, right));
+          vec2 p = vec2(dot(raw, fwd), dot(raw, right));
 
           float t = clamp(u_pulse, 0.0, 1.0);
-          float ease = 1.0 - pow(1.0 - t, 2.0);
-          vec2 shaped = vec2(local.x * max(u_thickness, 0.6), local.y);
+          float ease = 1.0 - pow(max(1.0 - t, 0.0001), 2.35);
+          float appear = smoothstep(0.0, 0.14, t);
+          float flatness = clamp(u_thickness, 0.6, 3.0);
+          float tiltBase = clamp(0.42 / pow(max(flatness, 0.6), 0.35), 0.24, 0.50);
 
-          float rotOuter = (1.0 - ease) * 1.0472 + u_time * 0.35;
-          float rotInner = -(1.0 - ease) * 1.5708 - u_time * 0.55;
+          vec3 coreCol = u_color.rgb;
+          vec3 mainCol = u_accentColor.rgb;
+          vec3 deepCol = u_deepColor.rgb;
 
-          float hOuter = hexDist(rot2(shaped, rotOuter));
-          float hMid = hexDist(rot2(shaped, -rotOuter * 0.65));
-          float hInner = hexDist(rot2(shaped, rotInner));
+          vec3 hdr = pfr_evalRings(p, t, ease, u_time, tiltBase, coreCol, mainCol, deepCol)
+                   + pfr_evalStreamsAndCore(p, t, u_time, coreCol, mainCol, deepCol)
+                   + pfr_evalFrostMist(p, t, ease, u_time, coreCol, mainCol, deepCol);
 
-          float rOuter = mix(0.86, 0.48, ease);
-          float rMid = mix(0.64, 0.31, ease);
-          float rInner = mix(0.42, 0.16, ease);
+          float boundMask = 1.0 - smoothstep(0.84, 0.99, length(p));
+          vec3 c = max(hdr, vec3(0.0)) * appear * boundMask * max(u_alphaMult, 0.0);
+          vec3 shoulder = c / (1.0 + 0.16 * max(c - vec3(1.0), vec3(0.0)));
+          vec3 target = clamp(mix(c, shoulder, step(vec3(1.0), c)), 0.0, 1.0);
 
-          float ringOuter = exp(-pow((hOuter - rOuter) / 0.036, 2.0)) * 0.72;
-          float ringMid = exp(-pow((hMid - rMid) / 0.032, 2.0)) * 0.85;
-          float ringInner = exp(-pow((hInner - rInner) / 0.028, 2.0)) * (0.75 + 0.45 * t);
-
-          float axisLine = exp(-pow(local.y / 0.026, 2.0)) * smoothstep(-0.08, 0.08, local.x)
-                         * (1.0 - smoothstep(0.72, 1.04, local.x)) * smoothstep(0.28, 0.95, t);
-          float coreSpot = exp(-pow(length(shaped) / mix(0.18, 0.09, t), 2.0)) * (0.35 + 0.85 * t * t);
-
-          float edgeMask = 1.0 - smoothstep(0.94, 1.08, length(raw));
-          float body = (ringOuter + ringMid) * smoothstep(0.0, 0.15, t);
-          float hot = ringInner + axisLine * 0.95 + coreSpot;
-
-          vec3 col = u_accentColor.rgb * body + u_color.rgb * hot;
-          float alpha = clamp((body + hot) * edgeMask * u_alphaMult, 0.0, 1.0);
-          gl_FragColor = vec4(col, alpha);
+          float alpha = max(target.r, max(target.g, target.b));
+          vec3 outRgb = (alpha > 0.0005) ? clamp(target / alpha, 0.0, 1.0) : vec3(0.0);
+          gl_FragColor = vec4(outRgb, alpha);
         }
     """
 }

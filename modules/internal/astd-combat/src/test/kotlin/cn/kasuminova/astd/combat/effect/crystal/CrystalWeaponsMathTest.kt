@@ -95,4 +95,63 @@ class CrystalWeaponsMathTest {
         // 低于或等于基准无额外伤害
         assertEquals(0f, CrystalWeaponMath.entropyTorpedoAdaptiveBonus(2000f, 35f, 40f, 0.06f), 1e-3f)
     }
+
+    @Test
+    fun coneShockwaveGeometryRespectsAngleRadiusWrapAndRange() {
+        // 正前方命中
+        assertTrue(CrystalWeaponMath.isWithinConeShockwave(0f, 0f, 0f, 400f, 35f, 200f, 0f, 0f))
+
+        // 35° 半张角边界内外（点目标）
+        val rad34 = Math.toRadians(34.0)
+        val rad36 = Math.toRadians(36.0)
+        assertTrue(
+            CrystalWeaponMath.isWithinConeShockwave(
+                0f, 0f, 0f, 400f, 35f,
+                (kotlin.math.cos(rad34) * 200.0).toFloat(),
+                (kotlin.math.sin(rad34) * 200.0).toFloat(),
+                0f,
+            ),
+        )
+        assertFalse(
+            CrystalWeaponMath.isWithinConeShockwave(
+                0f, 0f, 0f, 400f, 35f,
+                (kotlin.math.cos(rad36) * 200.0).toFloat(),
+                (kotlin.math.sin(rad36) * 200.0).toFloat(),
+                0f,
+            ),
+        )
+
+        // 跨越 0°/360° 角度环绕（facing = 350°, 目标在 20° -> 夹角 30° <= 35°）
+        val rad20 = Math.toRadians(20.0)
+        assertTrue(
+            CrystalWeaponMath.isWithinConeShockwave(
+                0f, 0f, 350f, 400f, 35f,
+                (kotlin.math.cos(rad20) * 250.0).toFloat(),
+                (kotlin.math.sin(rad20) * 250.0).toFloat(),
+                0f,
+            ),
+        )
+
+        // 大型舰体半径角补偿：中心偏角 42°，dist = 250, radius = 50 -> asin(0.2) ≈ 11.54°, 42 <= 46.54
+        val rad42 = Math.toRadians(42.0)
+        assertTrue(
+            CrystalWeaponMath.isWithinConeShockwave(
+                0f, 0f, 0f, 400f, 35f,
+                (kotlin.math.cos(rad42) * 250.0).toFloat(),
+                (kotlin.math.sin(rad42) * 250.0).toFloat(),
+                50f,
+            ),
+        )
+
+        // 背面目标排除
+        assertFalse(CrystalWeaponMath.isWithinConeShockwave(0f, 0f, 0f, 400f, 35f, -150f, 0f, 20f))
+
+        // 超距排除（表面距离 = 460 - 50 = 410 > 400）
+        assertFalse(CrystalWeaponMath.isWithinConeShockwave(0f, 0f, 0f, 400f, 35f, 460f, 0f, 50f))
+        // 表面距离恰好在射程内（445 - 50 = 395 <= 400）
+        assertTrue(CrystalWeaponMath.isWithinConeShockwave(0f, 0f, 0f, 400f, 35f, 445f, 0f, 50f))
+
+        // 原点落在目标轮廓内（即便中心位于原点后方也必命中）
+        assertTrue(CrystalWeaponMath.isWithinConeShockwave(0f, 0f, 0f, 400f, 35f, -30f, 0f, 45f))
+    }
 }

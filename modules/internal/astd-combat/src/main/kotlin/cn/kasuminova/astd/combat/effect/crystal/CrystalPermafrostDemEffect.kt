@@ -1,14 +1,12 @@
 package cn.kasuminova.astd.combat.effect.crystal
 
 import cn.kasuminova.astd.combat.effect.generic.ProjectileSpecOnFireDispatcher
-import cn.kasuminova.astd.impl.render.CrystalBeamEndpointCap
 import cn.kasuminova.astd.impl.render.CrystalPalette
 import cn.kasuminova.astd.impl.render.CrystalVfxPrimitives
 import cn.kasuminova.astd.renderer.boxutil.BoxUtilCombatVfx
-import cn.kasuminova.astd.renderer.boxutil.pool.PooledCombatVfx
-import cn.kasuminova.astd.renderer.boxutil.pool.TrailLease
-import cn.kasuminova.astd.renderer.boxutil.pool.TrailLeaseSpec
 import cn.kasuminova.astd.renderer.shader.crystal.CrystalFractureWaveShader
+import cn.kasuminova.astd.renderer.shader.crystal.CrystalMuzzleFireShader
+import cn.kasuminova.astd.renderer.shader.crystal.CrystalPermafrostDemBeamShader
 import cn.kasuminova.astd.renderer.shader.crystal.PrismFocusReticleShader
 import com.fs.starfarer.api.Global
 import com.fs.starfarer.api.combat.BaseEveryFrameCombatPlugin
@@ -30,6 +28,7 @@ import org.lwjgl.util.vector.Vector2f
 import java.awt.Color
 import java.util.IdentityHashMap
 import kotlin.math.hypot
+import kotlin.math.sqrt
 import kotlin.random.Random
 
 class CrystalPermafrostDemOnFireEffect : OnFireEffectPlugin {
@@ -149,12 +148,12 @@ class CrystalPermafrostDemTargetingEffect : EveryFrameWeaponEffectPlugin {
                     engine,
                     Vector2f(beam.from),
                     vel,
-                    36f,
-                    1.5f,
-                    0.12f,
-                    0.35f,
-                    0.65f,
-                    Color(CrystalPalette.CHILL_MAIN.red, CrystalPalette.CHILL_MAIN.green, CrystalPalette.CHILL_MAIN.blue, 145),
+                    28f,
+                    1.85f,
+                    0.30f,
+                    0.30f,
+                    0.72f,
+                    Color(CrystalPalette.CHILL_MAIN.red, CrystalPalette.CHILL_MAIN.green, CrystalPalette.CHILL_MAIN.blue, 112),
                 )
             }
         }
@@ -163,10 +162,10 @@ class CrystalPermafrostDemTargetingEffect : EveryFrameWeaponEffectPlugin {
             instanceId = reticleId,
             center = beam.from,
             facingDeg = facing,
-            radius = 58f,
+            radius = 74f,
             chargeLevel = progress,
             alphaMult = 0.96f,
-            aspectFlat = 1.0f,
+            aspectFlat = 2.05f,
             coreColor = CrystalPalette.CHILL_CORE,
             accentColor = CrystalPalette.CHILL_MAIN,
         )
@@ -206,7 +205,7 @@ class CrystalPermafrostDemPayloadBeamEffect : BeamEffectPlugin {
         hitBurstInterval.advance(amount)
         if (hitBurstInterval.intervalElapsed()) {
             val facing = VectorUtils.getAngle(beam.from, beam.to)
-            CrystalVfxPrimitives.spawnHexShardBurst(
+            CrystalVfxPrimitives.spawnMixedShardBurst(
                 engine = engine,
                 center = beam.to,
                 count = 7,
@@ -226,12 +225,12 @@ class CrystalPermafrostDemPayloadBeamEffect : BeamEffectPlugin {
                 engine,
                 Vector2f(beam.to),
                 Vector2f(),
-                64f + Random.nextFloat() * 34f,
-                1.7f,
-                0.10f,
-                0.35f,
-                0.90f,
-                Color(CrystalPalette.CHILL_CORE.red, CrystalPalette.CHILL_CORE.green, CrystalPalette.CHILL_CORE.blue, 140),
+                48f + Random.nextFloat() * 26f,
+                2.05f,
+                0.32f,
+                0.30f,
+                0.96f,
+                Color(CrystalPalette.CHILL_CORE.red, CrystalPalette.CHILL_CORE.green, CrystalPalette.CHILL_CORE.blue, 112),
             )
         }
     }
@@ -245,56 +244,84 @@ class CrystalPermafrostDemPayloadBeamEffect : BeamEffectPlugin {
 
 class CrystalPermafrostDemPayloadVfx : EveryFrameWeaponEffectPlugin {
 
-    private class BeamState(val keyPrefix: String) {
+    private class BeamState(
+        val weapon: WeaponAPI,
+        val keyPrefix: String,
+        val states: IdentityHashMap<WeaponAPI, BeamState>,
+    ) {
         var beam: BeamAPI? = null
-        var coreLease: TrailLease? = null
-        var mainLease: TrailLease? = null
-        var mistLease: TrailLease? = null
         var elapsed: Float = 0f
         var fireImpactSpawned: Boolean = false
-        val arcInterval = IntervalUtil(0.07f, 0.10f)
-        val cap = CrystalBeamEndpointCap(
-            keyPrefix = keyPrefix,
-            coreColor = CrystalPalette.CHILL_CORE,
-            fringeColor = CrystalPalette.CHILL_MAIN,
-            startGlowSize = 28f,
-            startCrossLength = 210f,
-            startCrossWidth = 24f,
-            endGlowSize = 34f,
-            endCrossLength = 240f,
-            endCrossWidth = 26f,
-            useVoidField = false,
+        val arcInterval = IntervalUtil(0.11f, 0.16f)
+        val trailMistInterval = IntervalUtil(0.08f, 0.13f)
+        val endShardInterval = IntervalUtil(0.07f, 0.10f)
+        val fadeEntry = CrystalBeamFadeEntry(
+            instanceId = "$keyPrefix:shader",
+            muzzleSustain = CrystalBeamMuzzleSustainSpec(
+                instanceId = "$keyPrefix:muzzle",
+                halfWidthWorld = MUZZLE_SUSTAIN_HALF_WIDTH,
+                intensity = 0.96f,
+                coreColor = CrystalMuzzleFireShader.CHILL_CORE,
+                mainColor = CrystalMuzzleFireShader.CHILL_MAIN,
+                deepColor = CrystalMuzzleFireShader.CHILL_DEEP,
+            ),
+            fadeDuration = CrystalBeamFadeEntry.DEFAULT_FADE_DURATION,
+            upsertShader = { eng, id, center, facing, halfW, halfH, aspect, bw, intensity ->
+                CrystalPermafrostDemBeamShader.upsert(
+                    engine = eng,
+                    instanceId = id,
+                    center = center,
+                    facing = facing,
+                    halfWidthWorld = halfW,
+                    halfHeightWorld = halfH,
+                    aspect = aspect,
+                    beamWidth = bw,
+                    intensity = intensity,
+                )
+            },
+            removeShader = { eng, handle -> CrystalPermafrostDemBeamShader.remove(eng, handle) },
+            onFinished = {
+                if (states[weapon] === this) {
+                    states.remove(weapon)
+                }
+            },
         )
     }
+
+    private var serial: Int = 0
 
     override fun advance(amount: Float, engine: CombatEngineAPI, weapon: WeaponAPI) {
         if (engine.isPaused) return
         val states = statesOf(engine)
         val beam = weapon.beams?.firstOrNull()
         if (beam == null || !weapon.isFiring || beam.brightness <= 0.04f) {
-            states.remove(weapon)?.let { releaseState(it) }
+            states.remove(weapon)?.fadeEntry?.finishOrFadeOut(engine)
             return
         }
-
-        var state = states[weapon]
-        if (state == null) {
-            state = BeamState("hy_permafrost_payload:" + System.identityHashCode(weapon))
-            states[weapon] = state
-        } else if (state.beam !== beam) {
-            releaseState(state)
-            state.elapsed = 0f
-            state.fireImpactSpawned = false
-        }
-        state.beam = beam
-        state.elapsed += amount
 
         val from = beam.from
         val to = beam.to
         val length = hypot((to.x - from.x).toDouble(), (to.y - from.y).toDouble()).toFloat()
-        if (length < 2f) {
-            releaseState(state)
+        if (!length.isFinite() || length < 2f) {
+            states.remove(weapon)?.fadeEntry?.finishOrFadeOut(engine)
             return
         }
+
+        var state = states[weapon]
+        if (state != null && (!state.fadeEntry.isActive || state.beam !== beam)) {
+            state.fadeEntry.finishOrFadeOut(engine)
+            states.remove(weapon)
+            state = null
+        }
+        if (state == null) {
+            val prefix = "hy_permafrost_payload:${System.identityHashCode(weapon)}:${++serial}"
+            state = BeamState(weapon, prefix, states)
+            states[weapon] = state
+            CrystalBeamFadeGuardian.ensure(engine).register(state.fadeEntry)
+        }
+        state.beam = beam
+        state.elapsed += amount
+
         val facing = VectorUtils.getAngle(from, to)
         val alpha = beam.brightness.coerceIn(0f, 1f)
         val ramp = (state.elapsed / 0.12f).coerceIn(0.15f, 1f) * alpha
@@ -304,21 +331,95 @@ class CrystalPermafrostDemPayloadVfx : EveryFrameWeaponEffectPlugin {
             spawnFireImpact(engine, from, to, facing)
         }
 
-        state.coreLease = ensureLease(engine, state.coreLease, CrystalVfxPrimitives.BEAM_FACET_POOL_KEY, from, facing, length, 8f, CrystalPalette.CHILL_CORE, 620f)
-        state.mainLease = ensureLease(engine, state.mainLease, CrystalVfxPrimitives.BEAM_FACET_POOL_KEY, from, facing, length, 22f, CrystalPalette.CHILL_MAIN, 420f)
-        state.mistLease = ensureLease(engine, state.mistLease, CrystalVfxPrimitives.BEAM_MIST_POOL_KEY, from, facing, length, 38f, CrystalPalette.CHILL_MIST, 280f)
+        // Shader 两端在 v_uv.x = 0.032 / 0.968 对齐炮口与末端，沿轴向外扩保证精准贴合。
+        val pad = (length * 0.0342f).coerceIn(14f, 56f)
+        val drawLen = length + pad * 2f
+        val halfWidthWorld = drawLen * 0.5f
+        val halfHeightWorld = (beam.width * 2.5f).coerceIn(74f, 88f)
+        val center = Vector2f((from.x + to.x) * 0.5f, (from.y + to.y) * 0.5f)
+        val aspect = (halfWidthWorld / halfHeightWorld).coerceAtLeast(1f)
+        val beamWidth = BASE_BEAM_WIDTH * (0.14f + 0.86f * sqrt(ramp))
+        val intensity = CrystalPermafrostDemBeamShader.DEFAULT_INTENSITY * ramp
 
-        state.coreLease?.let { updateLease(it, from, facing, length, 8f * ramp.coerceAtLeast(0.25f), 0.84f * ramp, 0.52f * ramp); it.touch() }
-        state.mainLease?.let { updateLease(it, from, facing, length, 22f * ramp.coerceAtLeast(0.25f), 0.58f * ramp, 0.30f * ramp); it.touch() }
-        state.mistLease?.let { updateLease(it, from, facing, length, 38f * ramp.coerceAtLeast(0.25f), 0.32f * ramp, 0.14f * ramp); it.touch() }
+        state.fadeEntry.updateActiveFrame(
+            engine = engine,
+            from = from,
+            to = to,
+            center = center,
+            facing = facing,
+            halfWidthWorld = halfWidthWorld,
+            halfHeightWorld = halfHeightWorld,
+            aspect = aspect,
+            beamWidth = beamWidth,
+            intensity = intensity,
+            muzzleAlpha = ramp,
+        )
 
-        state.cap.sync(engine, from, to, facing, ramp, endScale = if (beam.damageTarget != null) 1.25f else 0.90f)
+        if (amount > 0f && ramp > 0.25f && length >= 56f) {
+            state.trailMistInterval.advance(amount)
+            if (state.trailMistInterval.intervalElapsed()) {
+                spawnTrailingBlizzardMist(engine, from, to, length, ramp)
+            }
+        }
+
+        if (amount > 0f && ramp > 0.20f && beam.damageTarget == null) {
+            state.endShardInterval.advance(amount)
+            if (state.endShardInterval.intervalElapsed()) {
+                CrystalVfxPrimitives.spawnMixedShardBurst(
+                    engine = engine,
+                    center = to,
+                    count = if (Random.nextBoolean()) 2 else 3,
+                    speedMin = 38f,
+                    speedMax = 108f,
+                    sizeMin = 4.5f,
+                    sizeMax = 8.5f,
+                    coreColor = CrystalPalette.CHILL_CORE,
+                    fringeColor = CrystalPalette.CHILL_MAIN,
+                    durationFullLo = 0.10f,
+                    durationFullHi = 0.22f,
+                    fadeOut = 0.28f,
+                    spreadCenterDeg = null,
+                )
+            }
+        }
 
         if (alpha >= 0.85f) {
             state.arcInterval.advance(amount)
             if (state.arcInterval.intervalElapsed()) {
                 engine.spawnEmpArcVisual(from, null, to, null, 14f, CrystalPalette.CHILL_MAIN, CrystalPalette.CHILL_CORE)
             }
+        }
+    }
+
+    private fun spawnTrailingBlizzardMist(
+        engine: CombatEngineAPI,
+        from: Vector2f,
+        to: Vector2f,
+        length: Float,
+        ramp: Float,
+    ) {
+        val dirX = (to.x - from.x) / length
+        val dirY = (to.y - from.y) / length
+        val perpX = -dirY
+        val perpY = dirX
+        val count = if (length > 560f && Random.nextBoolean()) 2 else 1
+        repeat(count) {
+            val t = 0.08f + Random.nextFloat() * 0.84f
+            val side = if (Random.nextBoolean()) 1f else -1f
+            val offset = (Random.nextFloat() * 14f) * side
+            val at = Vector2f(
+                from.x + dirX * (length * t) + perpX * offset,
+                from.y + dirY * (length * t) + perpY * offset,
+            )
+            val lateralSpeed = (14f + Random.nextFloat() * 26f) * side
+            val forwardSpeed = 28f + Random.nextFloat() * 52f
+            val vel = Vector2f(
+                dirX * forwardSpeed + perpX * lateralSpeed,
+                dirY * forwardSpeed + perpY * lateralSpeed,
+            )
+            val size = 24f + Random.nextFloat() * 16f
+            val color = Color(150, 230, 255, (92f * ramp).toInt().coerceIn(0, 255))
+            engine.addNebulaSmokeParticle(at, vel, size, 1.95f, 0.36f, 0.22f, 0.78f, color)
         }
     }
 
@@ -336,18 +437,16 @@ class CrystalPermafrostDemPayloadVfx : EveryFrameWeaponEffectPlugin {
             full = 0.10f,
             fadeOut = 0.26f,
         )
-        CrystalVfxPrimitives.spawnHexStarFlare(
+        CrystalMuzzleFireShader.emitBurst(
             engine = engine,
-            center = from,
-            baseAngleDeg = facing + 30f,
-            lengthStart = 95f,
-            lengthEnd = 210f,
-            width = 16f,
-            duration = 0.40f,
-            coreColor = CrystalPalette.CHILL_CORE_ASTD,
-            fringeColor = CrystalPalette.CHILL_MAIN_ASTD,
-            coreDiscSize = 68f,
-            glowPower = 0.28f,
+            muzzle = from,
+            facingDeg = facing,
+            halfWidthWorld = MUZZLE_BURST_HALF_WIDTH,
+            durationSeconds = 0.42f,
+            intensity = 1.02f,
+            coreColor = CrystalMuzzleFireShader.CHILL_CORE,
+            mainColor = CrystalMuzzleFireShader.CHILL_MAIN,
+            deepColor = CrystalMuzzleFireShader.CHILL_DEEP,
         )
         CrystalFractureWaveShader.emit(
             engine = engine,
@@ -362,74 +461,11 @@ class CrystalPermafrostDemPayloadVfx : EveryFrameWeaponEffectPlugin {
         )
     }
 
-    private fun ensureLease(
-        engine: CombatEngineAPI,
-        current: TrailLease?,
-        poolKey: cn.kasuminova.astd.renderer.boxutil.pool.TrailLeaseKey,
-        from: Vector2f,
-        facing: Float,
-        length: Float,
-        width: Float,
-        color: Color,
-        speed: Float,
-    ): TrailLease? {
-        if (current != null && current.active && !current.entity.hasDelete() && current.entity.isValid) return current
-        val lease = PooledCombatVfx.checkoutTrail(
-            engine,
-            poolKey,
-            TrailLeaseSpec(
-                location = Vector2f(from),
-                facingDeg = facing,
-                nodes = listOf(Vector2f(0f, 0f), Vector2f(length, 0f)),
-                startWidth = width,
-                endWidth = width * 0.92f,
-                coreColor = color,
-                fringeColor = CrystalPalette.CHILL_MAIN,
-                startAlpha = 0.92f,
-                endAlpha = 0.92f,
-                startEmissiveAlpha = 1.1f,
-                endEmissiveAlpha = 1.1f,
-                texturePixels = 256f,
-                textureSpeed = speed,
-                watchdogHeartbeat = 0.16f,
-                watchdogFadeOut = 0.30f,
-            ),
-        )
-        if (lease == null) log.warn("[ASTD] 永冻霜流 DEM 载荷束体租约检出失败")
-        return lease
-    }
-
-    private fun updateLease(lease: TrailLease, from: Vector2f, facing: Float, length: Float, width: Float, alpha: Float, emissive: Float) {
-        val e = lease.entity
-        val nodes = e.nodes
-        if (nodes != null && nodes.size >= 2) {
-            nodes[1].x = length
-            e.setNodeRefreshIndex(0)
-            e.setNodeRefreshAllFromCurrentIndex()
-            e.submitNodes()
-        }
-        e.setStateVanilla(from, BoxUtilCombatVfx.normalizeFacingDeg(facing))
-        e.startWidth = width
-        e.endWidth = width * 0.92f
-        e.startColorAlpha = alpha
-        e.endColorAlpha = alpha
-        e.startEmissiveAlpha = emissive
-        e.endEmissiveAlpha = emissive
-    }
-
-    private fun releaseState(state: BeamState) {
-        state.coreLease?.release(0.28f)
-        state.mainLease?.release(0.28f)
-        state.mistLease?.release(0.32f)
-        state.coreLease = null
-        state.mainLease = null
-        state.mistLease = null
-        state.cap.retire()
-    }
-
     companion object {
-        private val log = Global.getLogger(CrystalPermafrostDemPayloadVfx::class.java)
         private const val STATES_KEY = "astd_hy_permafrost_dem_payload_vfx"
+        private const val BASE_BEAM_WIDTH = 1.08f
+        private const val MUZZLE_BURST_HALF_WIDTH = 128f
+        private const val MUZZLE_SUSTAIN_HALF_WIDTH = 108f
 
         @Suppress("UNCHECKED_CAST")
         private fun statesOf(engine: CombatEngineAPI): IdentityHashMap<WeaponAPI, BeamState> =

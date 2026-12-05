@@ -6,6 +6,7 @@ import cn.kasuminova.astd.impl.render.CrystalPalette
 import cn.kasuminova.astd.impl.render.CrystalVfxPrimitives
 import cn.kasuminova.astd.renderer.boxutil.BoxUtilCombatVfx
 import cn.kasuminova.astd.renderer.boxutil.pool.PooledCombatVfx
+import cn.kasuminova.astd.renderer.shader.crystal.CrystalMuzzleFireShader
 import com.fs.starfarer.api.combat.CombatEngineAPI
 import com.fs.starfarer.api.combat.CombatEntityAPI
 import com.fs.starfarer.api.combat.DamagingProjectileAPI
@@ -117,6 +118,18 @@ class CrystalShardTorrentOnFireEffect : OnFireEffectPlugin {
         val ship = weapon.ship ?: return
         val plating = CrystalPlatingAccess.stateOf(ship)
         val muzzle = weapon.getFirePoint(0) ?: projectile.location
+
+        CrystalMuzzleFireShader.emitBurst(
+            engine = engine,
+            muzzle = muzzle,
+            facingDeg = projectile.facing,
+            halfWidthWorld = 54f,
+            durationSeconds = 0.22f,
+            intensity = 0.72f,
+            coreColor = CrystalMuzzleFireShader.CHILL_CORE,
+            mainColor = CrystalMuzzleFireShader.CHILL_MAIN,
+            deepColor = CrystalMuzzleFireShader.CHILL_DEEP,
+        )
 
         if (plating != null && plating.maxPlating > 0f) {
             val minReserve = plating.maxPlating * 0.10f
