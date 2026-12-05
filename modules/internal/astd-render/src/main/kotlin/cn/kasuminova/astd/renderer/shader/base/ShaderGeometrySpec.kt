@@ -8,4 +8,15 @@ sealed interface ShaderGeometrySpec {
             }
         }
     }
+
+    data class OrientedQuad(val halfWidthWorld: Float, val halfHeightWorld: Float) : ShaderGeometrySpec {
+        init {
+            require(halfWidthWorld.isFinite() && halfWidthWorld > 0f) {
+                "Shader oriented quad halfWidthWorld must be a positive finite value"
+            }
+            require(halfHeightWorld.isFinite() && halfHeightWorld > 0f) {
+                "Shader oriented quad halfHeightWorld must be a positive finite value"
+            }
+        }
+    }
 }

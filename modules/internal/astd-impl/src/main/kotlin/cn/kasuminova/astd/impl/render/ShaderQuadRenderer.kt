@@ -1,21 +1,23 @@
 package cn.kasuminova.astd.impl.render
 
 import org.lwjgl.BufferUtils
-import org.lwjgl.PointerBuffer
+import org.lwjgl.opengl.ARBVertexArrayObject
 import org.lwjgl.opengl.GL11
 import org.lwjgl.opengl.GL15
 import org.lwjgl.opengl.GL20
-import java.nio.ByteOrder
-
+import org.lwjgl.opengl.GL30
+import org.lwjgl.opengl.GLContext
 import kotlin.math.cos
 import kotlin.math.sin
 
 class ShaderQuadRenderer {
+    private enum class VaoMode { GL30, ARB, NONE }
+
     private val vertices = BufferUtils.createFloatBuffer(VERTEX_FLOAT_COUNT)
     private val vertexScratch = FloatArray(VERTEX_FLOAT_COUNT)
-    private val attributeState = BufferUtils.createIntBuffer(16)
-    private val pointerScratch = BufferUtils.createByteBuffer(16).order(ByteOrder.nativeOrder())
     private var vboId = 0
+    private var vaoId = 0
+    private var vaoMode: VaoMode? = null
 
     fun draw(x: Float, y: Float, width: Float, height: Float) {
         require(width.isFinite() && height.isFinite()) { "Quad extent must be finite" }
@@ -69,67 +71,110 @@ class ShaderQuadRenderer {
     }
 
     private fun drawScratchBuffer() {
-        if (vboId == 0) {
-            vboId = GL15.glGenBuffers()
-            check(vboId != 0) { "Failed to create shader quad VBO" }
+        ensureBuffers()
+        vertices.clear()
+        vertices.put(vertexScratch)
+        vertices.flip()
+
+        val mode = vaoMode ?: VaoMode.NONE
+        if (mode != VaoMode.NONE && vaoId != 0) {
+            bindVao(mode, vaoId)
+            try {
+                GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, vboId)
+                GL15.glBufferData(GL15.GL_ARRAY_BUFFER, vertices, GL15.GL_STREAM_DRAW)
+                GL11.glDrawArrays(GL11.GL_TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
+            } finally {
+                bindVao(mode, 0)
+                GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, 0)
+            }
+            return
         }
 
-        val previousBuffer = GL11.glGetInteger(GL15.GL_ARRAY_BUFFER_BINDING)
-        val previousPosition = readAttribute(ShaderCompatibility.POSITION_ATTRIBUTE)
-        val previousUv = readAttribute(ShaderCompatibility.UV_ATTRIBUTE)
+        GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, vboId)
         try {
-            vertices.clear()
-            vertices.put(vertexScratch)
-            vertices.flip()
-            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, vboId)
             GL15.glBufferData(GL15.GL_ARRAY_BUFFER, vertices, GL15.GL_STREAM_DRAW)
-
             GL20.glVertexAttribPointer(ShaderCompatibility.POSITION_ATTRIBUTE, 2, GL11.GL_FLOAT, false, VERTEX_STRIDE, 0L)
             GL20.glVertexAttribPointer(ShaderCompatibility.UV_ATTRIBUTE, 2, GL11.GL_FLOAT, false, VERTEX_STRIDE, 8L)
             GL20.glEnableVertexAttribArray(ShaderCompatibility.POSITION_ATTRIBUTE)
             GL20.glEnableVertexAttribArray(ShaderCompatibility.UV_ATTRIBUTE)
             GL11.glDrawArrays(GL11.GL_TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
         } finally {
-            try {
-                previousPosition.restore()
-            } finally {
-                try {
-                    previousUv.restore()
-                } finally {
-                    GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, previousBuffer)
-                }
-            }
+            GL20.glDisableVertexAttribArray(ShaderCompatibility.POSITION_ATTRIBUTE)
+            GL20.glDisableVertexAttribArray(ShaderCompatibility.UV_ATTRIBUTE)
+            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, 0)
         }
     }
 
-    private fun readAttribute(index: Int): AttributeState {
-        pointerScratch.clear()
-        GL20.glGetVertexAttribPointer(index, GL20.GL_VERTEX_ATTRIB_ARRAY_POINTER, pointerScratch)
-        pointerScratch.clear()
-        val offset = if (PointerBuffer.getPointerSize() == 8) pointerScratch.long else pointerScratch.int.toUInt().toLong()
-        return AttributeState(
-            index = index,
-            enabled = attributeValue(index, GL20.GL_VERTEX_ATTRIB_ARRAY_ENABLED) == GL11.GL_TRUE,
-            size = attributeValue(index, GL20.GL_VERTEX_ATTRIB_ARRAY_SIZE),
-            type = attributeValue(index, GL20.GL_VERTEX_ATTRIB_ARRAY_TYPE),
-            normalized = attributeValue(index, GL20.GL_VERTEX_ATTRIB_ARRAY_NORMALIZED) == GL11.GL_TRUE,
-            stride = attributeValue(index, GL20.GL_VERTEX_ATTRIB_ARRAY_STRIDE),
-            buffer = attributeValue(index, GL15.GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING),
-            offset = offset,
-        )
+    private fun ensureBuffers() {
+        if (vboId != 0) return
+        vboId = GL15.glGenBuffers()
+        check(vboId != 0) { "Failed to create shader quad VBO" }
+
+        val mode = detectVaoMode()
+        vaoMode = mode
+        if (mode == VaoMode.NONE) return
+
+        val createdVao = genVao(mode)
+        if (createdVao == 0) {
+            vaoMode = VaoMode.NONE
+            return
+        }
+        vaoId = createdVao
+        bindVao(mode, createdVao)
+        try {
+            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, vboId)
+            GL20.glVertexAttribPointer(ShaderCompatibility.POSITION_ATTRIBUTE, 2, GL11.GL_FLOAT, false, VERTEX_STRIDE, 0L)
+            GL20.glVertexAttribPointer(ShaderCompatibility.UV_ATTRIBUTE, 2, GL11.GL_FLOAT, false, VERTEX_STRIDE, 8L)
+            GL20.glEnableVertexAttribArray(ShaderCompatibility.POSITION_ATTRIBUTE)
+            GL20.glEnableVertexAttribArray(ShaderCompatibility.UV_ATTRIBUTE)
+        } finally {
+            bindVao(mode, 0)
+            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, 0)
+        }
     }
 
-    private fun attributeValue(index: Int, parameter: Int): Int {
-        attributeState.clear()
-        GL20.glGetVertexAttrib(index, parameter, attributeState)
-        return attributeState.get(0)
+    private fun detectVaoMode(): VaoMode {
+        val caps = GLContext.getCapabilities() ?: return VaoMode.NONE
+        return when {
+            caps.OpenGL30 -> VaoMode.GL30
+            caps.GL_ARB_vertex_array_object -> VaoMode.ARB
+            else -> VaoMode.NONE
+        }
+    }
+
+    private fun genVao(mode: VaoMode): Int = when (mode) {
+        VaoMode.GL30 -> GL30.glGenVertexArrays()
+        VaoMode.ARB -> ARBVertexArrayObject.glGenVertexArrays()
+        VaoMode.NONE -> 0
+    }
+
+    private fun bindVao(mode: VaoMode, id: Int) {
+        when (mode) {
+            VaoMode.GL30 -> GL30.glBindVertexArray(id)
+            VaoMode.ARB -> ARBVertexArrayObject.glBindVertexArray(id)
+            VaoMode.NONE -> Unit
+        }
+    }
+
+    private fun deleteVao(mode: VaoMode, id: Int) {
+        when (mode) {
+            VaoMode.GL30 -> GL30.glDeleteVertexArrays(id)
+            VaoMode.ARB -> ARBVertexArrayObject.glDeleteVertexArrays(id)
+            VaoMode.NONE -> Unit
+        }
     }
 
     fun cleanup() {
+        val mode = vaoMode
+        if (vaoId != 0 && mode != null && mode != VaoMode.NONE) {
+            deleteVao(mode, vaoId)
+            vaoId = 0
+        }
         if (vboId != 0) {
             GL15.glDeleteBuffers(vboId)
             vboId = 0
         }
+        vaoMode = null
     }
 
     companion object {
@@ -143,24 +188,5 @@ class ShaderQuadRenderer {
             x, y + height, 0f, 1f,
             x + width, y + height, 1f, 1f,
         )
-    }
-}
-
-private data class AttributeState(
-    val index: Int,
-    val enabled: Boolean,
-    val size: Int,
-    val type: Int,
-    val normalized: Boolean,
-    val stride: Int,
-    val buffer: Int,
-    val offset: Long,
-) {
-    fun restore() {
-        if (buffer != 0) {
-            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, buffer)
-            GL20.glVertexAttribPointer(index, size, type, normalized, stride, offset)
-        }
-        if (enabled) GL20.glEnableVertexAttribArray(index) else GL20.glDisableVertexAttribArray(index)
     }
 }

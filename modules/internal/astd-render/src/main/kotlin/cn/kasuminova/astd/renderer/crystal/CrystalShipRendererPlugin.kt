@@ -194,9 +194,9 @@ object CrystalShipRenderer {
 
         override fun cleanup() {
             expired = true
-            if (veinsProgram != 0) GL20.glDeleteProgram(veinsProgram)
-            if (tipsProgram != 0) GL20.glDeleteProgram(tipsProgram)
-            if (platingProgram != 0) GL20.glDeleteProgram(platingProgram)
+            ShaderCompatibility.deleteProgram(veinsProgram)
+            ShaderCompatibility.deleteProgram(tipsProgram)
+            ShaderCompatibility.deleteProgram(platingProgram)
             veinsProgram = 0
             tipsProgram = 0
             platingProgram = 0
@@ -229,11 +229,7 @@ object CrystalShipRenderer {
             ShaderGlState.withSavedState {
                 GL11.glDisable(GL11.GL_CULL_FACE)
                 GL11.glEnable(GL11.GL_BLEND)
-                val prevActive = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE)
-                GL13.glActiveTexture(GL13.GL_TEXTURE0)
-                val prevTex0 = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D)
-                GL13.glActiveTexture(GL13.GL_TEXTURE1)
-                val prevTex1 = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D)
+                GL11.glPushAttrib(GL11.GL_TEXTURE_BIT)
                 try {
                     for (entry in entries) {
                         val ship = entry.ship
@@ -243,11 +239,7 @@ object CrystalShipRenderer {
                         renderShip(ship, entry.state, clip, packTex, flowTex)
                     }
                 } finally {
-                    GL13.glActiveTexture(GL13.GL_TEXTURE1)
-                    GL11.glBindTexture(GL11.GL_TEXTURE_2D, prevTex1)
-                    GL13.glActiveTexture(GL13.GL_TEXTURE0)
-                    GL11.glBindTexture(GL11.GL_TEXTURE_2D, prevTex0)
-                    GL13.glActiveTexture(prevActive)
+                    GL11.glPopAttrib()
                 }
             }
         }
@@ -304,21 +296,21 @@ object CrystalShipRenderer {
             if (glowTex != null && flowTex != null) {
                 // Pass 2: Additive animated energy veins
                 GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE)
-                GL20.glUseProgram(veinsProgram)
+                ShaderGlState.useProgram(veinsProgram)
                 ShaderCompatibility.uploadClip(veinsProgram, clip)
                 bindDualTextures(veinsProgram, glowTex.texId, flowTex.texId)
-                GL20.glUniform1f(GL20.glGetUniformLocation(veinsProgram, "u_time"), timeSeconds)
-                GL20.glUniform2f(GL20.glGetUniformLocation(veinsProgram, "u_uvScale"), glowTex.uEnd, glowTex.vEnd)
-                GL20.glUniform2f(GL20.glGetUniformLocation(veinsProgram, "u_hullSize"), sprite.width, sprite.height)
+                GL20.glUniform1f(ShaderCompatibility.uniformLocation(veinsProgram, "u_time"), timeSeconds)
+                GL20.glUniform2f(ShaderCompatibility.uniformLocation(veinsProgram, "u_uvScale"), glowTex.uEnd, glowTex.vEnd)
+                GL20.glUniform2f(ShaderCompatibility.uniformLocation(veinsProgram, "u_hullSize"), sprite.width, sprite.height)
                 GL20.glUniform4f(
-                    GL20.glGetUniformLocation(veinsProgram, "u_stance"),
+                    ShaderCompatibility.uniformLocation(veinsProgram, "u_stance"),
                     state.stanceBlend,
                     state.sweepProgress,
                     state.sweepDirection,
                     state.ventLevel,
                 )
                 GL20.glUniform4f(
-                    GL20.glGetUniformLocation(veinsProgram, "u_energy"),
+                    ShaderCompatibility.uniformLocation(veinsProgram, "u_energy"),
                     state.fluxLevel,
                     state.weaponPulse,
                     state.systemLevel,
@@ -349,20 +341,20 @@ object CrystalShipRenderer {
                 val padHalfW = halfW + assets.sdfPadPx.toFloat()
                 val padHalfH = halfH + assets.sdfPadPx.toFloat()
                 GL11.glBlendFunc(GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA)
-                GL20.glUseProgram(platingProgram)
+                ShaderGlState.useProgram(platingProgram)
                 ShaderCompatibility.uploadClip(platingProgram, clip)
                 bindDualTextures(platingProgram, sdfTex.texId, packTex.texId)
-                GL20.glUniform2f(GL20.glGetUniformLocation(platingProgram, "u_uvScale"), sdfTex.uEnd, sdfTex.vEnd)
-                GL20.glUniform2f(GL20.glGetUniformLocation(platingProgram, "u_hullSize"), padHalfW * 2f, padHalfH * 2f)
+                GL20.glUniform2f(ShaderCompatibility.uniformLocation(platingProgram, "u_uvScale"), sdfTex.uEnd, sdfTex.vEnd)
+                GL20.glUniform2f(ShaderCompatibility.uniformLocation(platingProgram, "u_hullSize"), padHalfW * 2f, padHalfH * 2f)
                 GL20.glUniform4f(
-                    GL20.glGetUniformLocation(platingProgram, "u_stance"),
+                    ShaderCompatibility.uniformLocation(platingProgram, "u_stance"),
                     state.stanceBlend,
                     state.platingRatio,
                     state.regenActivity,
                     state.ventLevel,
                 )
                 GL20.glUniform4f(
-                    GL20.glGetUniformLocation(platingProgram, "u_plating"),
+                    ShaderCompatibility.uniformLocation(platingProgram, "u_plating"),
                     state.reforgeProgress,
                     assets.sdfMaxDistPx,
                     state.systemLevel,
@@ -396,23 +388,23 @@ object CrystalShipRenderer {
             } else {
                 GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE)
             }
-            GL20.glUseProgram(program)
+            ShaderGlState.useProgram(program)
             ShaderCompatibility.uploadClip(program, clip)
             GL13.glActiveTexture(GL13.GL_TEXTURE0)
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, crystalTex.texId)
-            GL20.glUniform1i(GL20.glGetUniformLocation(program, "u_texture"), 0)
-            GL20.glUniform1f(GL20.glGetUniformLocation(program, "u_time"), timeSeconds)
-            GL20.glUniform2f(GL20.glGetUniformLocation(program, "u_uvScale"), crystalTex.uEnd, crystalTex.vEnd)
-            GL20.glUniform2f(GL20.glGetUniformLocation(program, "u_hullSize"), halfW * 2f, halfH * 2f)
+            GL20.glUniform1i(ShaderCompatibility.uniformLocation(program, "u_texture"), 0)
+            GL20.glUniform1f(ShaderCompatibility.uniformLocation(program, "u_time"), timeSeconds)
+            GL20.glUniform2f(ShaderCompatibility.uniformLocation(program, "u_uvScale"), crystalTex.uEnd, crystalTex.vEnd)
+            GL20.glUniform2f(ShaderCompatibility.uniformLocation(program, "u_hullSize"), halfW * 2f, halfH * 2f)
             GL20.glUniform4f(
-                GL20.glGetUniformLocation(program, "u_stance"),
+                ShaderCompatibility.uniformLocation(program, "u_stance"),
                 state.stanceBlend,
                 state.sweepProgress,
                 state.sweepDirection,
                 state.ventLevel,
             )
             GL20.glUniform4f(
-                GL20.glGetUniformLocation(program, "u_energy"),
+                ShaderCompatibility.uniformLocation(program, "u_energy"),
                 state.fluxLevel,
                 passMode,
                 state.systemLevel,
@@ -424,17 +416,17 @@ object CrystalShipRenderer {
         private fun bindDualTextures(program: Int, primaryTexId: Int, auxTexId: Int) {
             GL13.glActiveTexture(GL13.GL_TEXTURE0)
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, primaryTexId)
-            val tex0Loc = GL20.glGetUniformLocation(program, "u_texture")
+            val tex0Loc = ShaderCompatibility.uniformLocation(program, "u_texture")
             if (tex0Loc >= 0) GL20.glUniform1i(tex0Loc, 0)
 
             GL13.glActiveTexture(GL13.GL_TEXTURE1)
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, auxTexId)
-            val tex1Loc = GL20.glGetUniformLocation(program, "u_auxTex")
+            val tex1Loc = ShaderCompatibility.uniformLocation(program, "u_auxTex")
             if (tex1Loc >= 0) GL20.glUniform1i(tex1Loc, 1)
         }
 
         private fun uploadHitUniform(program: Int, name: String, ripple: CrystalPlatingHitRipple) {
-            val loc = GL20.glGetUniformLocation(program, name)
+            val loc = ShaderCompatibility.uniformLocation(program, name)
             if (loc < 0) return
             if (ripple.active) {
                 GL20.glUniform4f(loc, ripple.localU, ripple.localV, ripple.progress, ripple.intensity)
@@ -477,10 +469,8 @@ object CrystalShipRenderer {
 
         init {
             layerPlugin.onCleanupCallback = {
-                if (barProgram != 0) {
-                    GL20.glDeleteProgram(barProgram)
-                    barProgram = 0
-                }
+                ShaderCompatibility.deleteProgram(barProgram)
+                barProgram = 0
                 barQuadRenderer.cleanup()
                 tracked.clear()
             }
@@ -537,9 +527,9 @@ object CrystalShipRenderer {
                 GL11.glDisable(GL11.GL_CULL_FACE)
                 GL11.glEnable(GL11.GL_BLEND)
                 GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA)
-                GL20.glUseProgram(barProgram)
+                ShaderGlState.useProgram(barProgram)
                 ShaderCompatibility.uploadClip(barProgram, clip)
-                GL20.glUniform1f(GL20.glGetUniformLocation(barProgram, "u_time"), uiTime)
+                GL20.glUniform1f(ShaderCompatibility.uniformLocation(barProgram, "u_time"), uiTime)
 
                 for (entry in tracked.values) {
                     val ship = entry.ship
@@ -584,16 +574,16 @@ object CrystalShipRenderer {
             val x = (sx - barW * 0.5f + shakeX).toInt().toFloat()
             val y = (sy + yOffset).toInt().toFloat()
 
-            GL20.glUniform2f(GL20.glGetUniformLocation(barProgram, "u_resolution"), barW, barH)
+            GL20.glUniform2f(ShaderCompatibility.uniformLocation(barProgram, "u_resolution"), barW, barH)
             GL20.glUniform4f(
-                GL20.glGetUniformLocation(barProgram, "u_barState"),
+                ShaderCompatibility.uniformLocation(barProgram, "u_barState"),
                 state.platingRatio,
                 state.barTrailRatio,
                 state.stanceBlend,
                 state.ventLevel,
             )
             GL20.glUniform4f(
-                GL20.glGetUniformLocation(barProgram, "u_barFx"),
+                ShaderCompatibility.uniformLocation(barProgram, "u_barFx"),
                 state.regenActivity,
                 state.reforgeFlash,
                 state.barBreakFlash,

@@ -265,7 +265,7 @@ object CrystalShipAssetCache {
     }
 
     private fun applyTextureWrap(texId: Int, repeatWrap: Boolean) {
-        val prevTex = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D)
+        GL11.glPushAttrib(GL11.GL_TEXTURE_BIT)
         try {
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, texId)
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR)
@@ -274,7 +274,7 @@ object CrystalShipAssetCache {
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, wrap)
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, wrap)
         } finally {
-            GL11.glBindTexture(GL11.GL_TEXTURE_2D, prevTex)
+            GL11.glPopAttrib()
         }
     }
 }

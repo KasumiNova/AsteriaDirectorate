@@ -102,16 +102,16 @@ class ASTDHullModTooltipBackground private constructor(
         val b = accentColor.blue / 255f
         val a = accentColor.alpha / 255f * alphaMult
 
-        GL20.glUseProgram(program)
+        ShaderGlState.useProgram(program)
         ShaderCompatibility.uploadClip(
             program,
             ShaderClip.ui(Global.getSettings().screenWidth, Global.getSettings().screenHeight),
         )
-        GL20.glUniform1f(GL20.glGetUniformLocation(program, "u_time"), timeAcc)
-        GL20.glUniform2f(GL20.glGetUniformLocation(program, "u_origin"), x, y)
-        GL20.glUniform2f(GL20.glGetUniformLocation(program, "u_resolution"), w, h)
-        GL20.glUniform4f(GL20.glGetUniformLocation(program, "u_accentColor"), r, g, b, a)
-        GL20.glUniform1f(GL20.glGetUniformLocation(program, "u_alphaMult"), alphaMult)
+        GL20.glUniform1f(ShaderCompatibility.uniformLocation(program, "u_time"), timeAcc)
+        GL20.glUniform2f(ShaderCompatibility.uniformLocation(program, "u_origin"), x, y)
+        GL20.glUniform2f(ShaderCompatibility.uniformLocation(program, "u_resolution"), w, h)
+        GL20.glUniform4f(ShaderCompatibility.uniformLocation(program, "u_accentColor"), r, g, b, a)
+        GL20.glUniform1f(ShaderCompatibility.uniformLocation(program, "u_alphaMult"), alphaMult)
         quadRenderer.draw(x, y, w, h)
     }
 

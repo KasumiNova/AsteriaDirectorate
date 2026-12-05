@@ -41,6 +41,7 @@ object ASTDStencilRenderer {
             GL11.glStencilFunc(GL11.GL_ALWAYS, 1, 0xFF)
             GL11.glStencilOp(GL11.GL_KEEP, GL11.GL_KEEP, GL11.GL_REPLACE)
             drawSolidRect(x, y, w, h, 1f, 1f, 1f, 1f)
+            ShaderGlState.useProgram(0)
 
             GL11.glColorMask(true, true, true, true)
             GL11.glStencilFunc(GL11.GL_EQUAL, 1, 0xFF)
@@ -59,12 +60,12 @@ object ASTDStencilRenderer {
         if (programId == 0) {
             programId = ShaderCompatibility.compileProgram("astd-solid-quad", FRAGMENT_SHADER_SOURCE)
         }
-        GL20.glUseProgram(programId)
+        ShaderGlState.useProgram(programId)
         ShaderCompatibility.uploadClip(
             programId,
             ShaderClip.ui(Global.getSettings().screenWidth, Global.getSettings().screenHeight),
         )
-        GL20.glUniform4f(GL20.glGetUniformLocation(programId, "u_color"), r, g, b, a)
+        GL20.glUniform4f(ShaderCompatibility.uniformLocation(programId, "u_color"), r, g, b, a)
         quadRenderer.draw(x, y, w, h)
     }
 }
