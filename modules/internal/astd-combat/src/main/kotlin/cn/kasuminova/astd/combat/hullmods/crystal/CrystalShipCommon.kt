@@ -17,14 +17,17 @@ object CrystalShipIds {
     const val DESIGN_TYPE = "寒曜晶群"
 
     const val HULL_LENGCI = "astd_hy_101"
+    const val HULL_LUANJING = "astd_hy_102"
 
     const val HULLMOD_CELESTIAL = "astd_hy_celestial_crystal"
     const val HULLMOD_HETERO_PLATING = "astd_hy_hetero_plating"
     const val HULLMOD_HEX_FLUX_NETWORK = "astd_hy_hex_flux_network"
     const val HULLMOD_SHARD_FIELD = "astd_hy_shard_field"
+    const val HULLMOD_SUPERCONDUCTING_VEIN = "astd_hy_superconducting_vein"
 
     const val SYSTEM_LATTICE_SHIFT = "astd_crystal_lattice_shift"
     const val SYSTEM_NEGENTROPY_GAZE = "astd_crystal_negentropy_gaze"
+    const val SYSTEM_SUPERCOOLING_SUPPRESSION = "astd_crystal_supercooling_suppression"
 
     const val DATA_STANCE_DAMAGE_MULT = "astd_crystal_plating_stance_dmg_mult"
     const val DATA_STANCE_REGEN_MULT = "astd_crystal_plating_stance_regen_mult"
@@ -53,6 +56,26 @@ data class NegentropyGazeTimeResult(
     val selfTimeMult: Float,
     val targetTimeMult: Float,
 )
+
+data class SupercoolingSuppressionValues(
+    val mobilityMult: Float,
+    val generalBonusPercent: Float,
+    val rangeBonusPercent: Float,
+)
+
+data class LargeWeaponFluxTrackerState(
+    var firedThisCycle: Boolean = false,
+    var awaitingFirstCooldownJump: Boolean = false,
+    var prevCooldown: Float = 0f,
+    var prevBurstRemaining: Float = 0f,
+) {
+    fun reset(cooldownRemaining: Float, burstRemaining: Float) {
+        firedThisCycle = false
+        awaitingFirstCooldownJump = false
+        prevCooldown = cooldownRemaining
+        prevBurstRemaining = burstRemaining
+    }
+}
 
 object CrystalShipMath {
 
@@ -209,6 +232,88 @@ object CrystalShipMath {
             targetTimeMult = (1f - slowFrac).coerceAtLeast(0.25f),
         )
     }
+
+    fun supercoolingSuppressionStats(
+        generalBonus: Float,
+        rangeBonus: Float,
+        mobilityPenalty: Float,
+        effectLevel: Float,
+    ): SupercoolingSuppressionValues {
+        val lvl = effectLevel.coerceIn(0f, 1f)
+        val clampedPenalty = mobilityPenalty.coerceIn(0f, 0.95f)
+        return SupercoolingSuppressionValues(
+            mobilityMult = (1f - clampedPenalty * lvl).coerceAtLeast(0.05f),
+            generalBonusPercent = max(0f, generalBonus) * 100f * lvl,
+            rangeBonusPercent = max(0f, rangeBonus) * 100f * lvl,
+        )
+    }
+
+    fun advanceLargeWeaponExtraFlux(
+        state: LargeWeaponFluxTrackerState,
+        isBeam: Boolean,
+        isBurstBeam: Boolean,
+        isFiring: Boolean,
+        isInBurst: Boolean,
+        isInterruptibleBurst: Boolean,
+        chargeLevel: Float,
+        cooldownRemaining: Float,
+        burstRemaining: Float,
+        fluxCostToFire: Float,
+        beamFluxPerSecond: Float,
+        extraFluxRatio: Float,
+        dt: Float,
+    ): Float {
+        if (dt <= 0f || extraFluxRatio <= 0f) {
+            state.prevCooldown = cooldownRemaining
+            state.prevBurstRemaining = burstRemaining
+            return 0f
+        }
+
+        if (isBeam) {
+            val active = if (isBurstBeam) {
+                isFiring && cooldownRemaining <= 0.001f && chargeLevel > 0.01f
+            } else {
+                isFiring && chargeLevel > 0.01f
+            }
+            state.firedThisCycle = active
+            state.awaitingFirstCooldownJump = false
+            state.prevCooldown = cooldownRemaining
+            state.prevBurstRemaining = burstRemaining
+            val scale = chargeLevel.coerceIn(0f, 1f)
+            return if (active && beamFluxPerSecond > 0f) beamFluxPerSecond * extraFluxRatio * scale * dt else 0f
+        }
+
+        // 不可中断连发武器的 weapon.fluxCostToFire 已包含整轮 burstSize 总辐能，每轮仅结算一次；
+        // 可中断连发武器的 weapon.fluxCostToFire 为单发辐能，需在后续单发冷却跃升时逐发结算。
+        var extraFlux = 0f
+        val cooldownJumped = cooldownRemaining > state.prevCooldown + 0.005f
+        val burstJumped = isInterruptibleBurst && burstRemaining > state.prevBurstRemaining + 0.005f
+        val reachedFullCharge = isFiring && chargeLevel >= 0.999f
+
+        if (!state.firedThisCycle) {
+            if (reachedFullCharge || cooldownJumped || burstJumped) {
+                if (fluxCostToFire > 0f) {
+                    extraFlux = fluxCostToFire * extraFluxRatio
+                }
+                state.firedThisCycle = true
+                state.awaitingFirstCooldownJump = isInterruptibleBurst && reachedFullCharge && !cooldownJumped
+            }
+        } else if (isInterruptibleBurst && cooldownJumped) {
+            if (state.awaitingFirstCooldownJump) {
+                state.awaitingFirstCooldownJump = false
+            } else if (fluxCostToFire > 0f) {
+                extraFlux = fluxCostToFire * extraFluxRatio
+            }
+        }
+
+        if (!isInBurst && chargeLevel < 0.95f && !cooldownJumped && !burstJumped) {
+            state.firedThisCycle = false
+            state.awaitingFirstCooldownJump = false
+        }
+        state.prevCooldown = cooldownRemaining
+        state.prevBurstRemaining = burstRemaining
+        return extraFlux
+    }
 }
 
 object CrystalShipVisualBridge {
@@ -231,10 +336,7 @@ object CrystalShipVisualBridge {
 class CrystalShipDecoEffect : EveryFrameWeaponEffectPlugin {
 
     override fun advance(amount: Float, engine: CombatEngineAPI, weapon: WeaponAPI) {
-        val sprite = weapon.sprite
-        if (sprite != null) {
-            ShipGlowRenderer.suppressVanillaSprite(sprite)
-        }
+        ShipGlowRenderer.suppressVanillaWeaponSprites(weapon)
         weapon.animation?.alphaMult = 0f
 
         val ship = weapon.ship ?: return

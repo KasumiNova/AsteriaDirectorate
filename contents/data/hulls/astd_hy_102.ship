@@ -1,0 +1,188 @@
+{
+  "hullName": "孪晶",
+  "hullId": "astd_hy_102",
+  "hullSize": "DESTROYER",
+  "spriteName": "graphics/ships/astd_hy_102.png",
+  "style": "ASTD_CRYSTAL",
+  "height": 154,
+  "width": 292,
+  "center": [146, 77],
+  "collisionRadius": 140,
+  "shieldCenter": [0, 0],
+  "shieldRadius": 152,
+  "viewOffset": 0,
+  "builtInMods": [
+    "astd_hy_celestial_crystal",
+    "astd_hy_hetero_plating",
+    "astd_hy_hex_flux_network",
+    "targetingunit",
+    "astd_hy_superconducting_vein"
+  ],
+  "builtInWeapons": {
+    "WS0098": "astd_hy_102_crystal_deco",
+    "WS0099": "astd_hy_102_glow_deco"
+  },
+  "weaponSlots": [
+    {
+      "id": "WS0098",
+      "size": "LARGE",
+      "type": "DECORATIVE",
+      "mount": "TURRET",
+      "arc": 0,
+      "angle": 0,
+      "locations": [0, 0],
+      "renderOrderMod": -2
+    },
+    {
+      "id": "WS0099",
+      "size": "LARGE",
+      "type": "DECORATIVE",
+      "mount": "TURRET",
+      "arc": 0,
+      "angle": 0,
+      "locations": [0, 0],
+      "renderOrderMod": -1
+    },
+    {
+      "id": "WS0001",
+      "size": "LARGE",
+      "type": "UNIVERSAL",
+      "mount": "HARDPOINT",
+      "arc": 10,
+      "angle": 0,
+      "locations": [42, -2.5]
+    },
+    {
+      "id": "WS0002",
+      "size": "MEDIUM",
+      "type": "UNIVERSAL",
+      "mount": "TURRET",
+      "arc": 180,
+      "angle": 15,
+      "locations": [21, 34]
+    },
+    {
+      "id": "WS0003",
+      "size": "MEDIUM",
+      "type": "UNIVERSAL",
+      "mount": "TURRET",
+      "arc": 180,
+      "angle": -15,
+      "locations": [15, -52]
+    },
+    {
+      "id": "WS0004",
+      "size": "SMALL",
+      "type": "UNIVERSAL",
+      "mount": "TURRET",
+      "arc": 210,
+      "angle": 25,
+      "locations": [50, 56]
+    },
+    {
+      "id": "WS0005",
+      "size": "SMALL",
+      "type": "UNIVERSAL",
+      "mount": "TURRET",
+      "arc": 210,
+      "angle": -25,
+      "locations": [46, -62]
+    }
+  ],
+  "engineSlots": [
+    {
+      "location": [-18, 55],
+      "length": 70,
+      "width": 15,
+      "angle": 180,
+      "contrailSize": 10,
+      "style": "ASTD_CRYSTAL"
+    },
+    {
+      "location": [-2, 68],
+      "length": 90,
+      "width": 18,
+      "angle": 130,
+      "contrailSize": 10,
+      "style": "ASTD_CRYSTAL"
+    },
+    {
+      "location": [35.5, -94.5],
+      "length": 90,
+      "width": 20,
+      "angle": -127,
+      "contrailSize": 10,
+      "style": "ASTD_CRYSTAL"
+    },
+    {
+      "location": [-2.5, -72.5],
+      "length": 80,
+      "width": 18,
+      "angle": -155,
+      "contrailSize": 10,
+      "style": "ASTD_CRYSTAL"
+    },
+    {
+      "location": [27.5, 73],
+      "length": 80,
+      "width": 15,
+      "angle": 120,
+      "contrailSize": 10,
+      "style": "ASTD_CRYSTAL"
+    },
+    {
+      "location": [-24, -56.5],
+      "length": 70,
+      "width": 15,
+      "angle": 165.5,
+      "contrailSize": 10,
+      "style": "ASTD_CRYSTAL"
+    },
+    {
+      "location": [-22, -12.5],
+      "length": 60,
+      "width": 10,
+      "angle": -170,
+      "contrailSize": 10,
+      "style": "ASTD_CRYSTAL"
+    },
+    {
+      "location": [-9, 21.5],
+      "length": 70,
+      "width": 15,
+      "angle": 170,
+      "contrailSize": 10,
+      "style": "ASTD_CRYSTAL"
+    }
+  ],
+  "bounds": [
+    74, 30,
+    39, 138,
+    36.5, 84.5,
+    22.5, 101,
+    26, 74.5,
+    -26, 133,
+    -7, 70.5,
+    -45, 95.5,
+    -21, 56.5,
+    -53.5, 24,
+    -12.5, 20,
+    -69, -5.5,
+    -35, -23,
+    -60, -31,
+    -26.5, -55.5,
+    -56, -65.5,
+    -10, -65.5,
+    -28.5, -77.5,
+    -9, -83,
+    -25.5, -138,
+    35.5, -93,
+    35.5, -133,
+    68, -68,
+    72, -46,
+    67, -34.5,
+    40, -38,
+    34, -20,
+    48, 3.5
+  ]
+}

@@ -39,13 +39,11 @@ class CrystalShipMathTest {
             conversionEff = 0.50f,
             stanceDamageMult = 0.80f,
         )
-        // need = (1000 * 0.30 + 500 * 0.10) * 0.80 = 280
         assertEquals(280f, fullHit.platingConsumed, 1e-3f)
         assertEquals(140f, fullHit.hardFluxAdded, 1e-3f)
         assertEquals(0f, fullHit.hullPassThroughRatio, 1e-4f)
         assertEquals(1000f, fullHit.absorbedDamage, 1e-3f)
 
-        // 当剩余镀层不足以覆盖单次重击时，按满足率放行溢出伤害
         val overflowHit = CrystalShipMath.resolvePlatingHit(
             incomingDamage = 1000f,
             damageType = DamageType.ENERGY,
@@ -82,7 +80,7 @@ class CrystalShipMathTest {
             protectedValue = 1500f,
             currentValue = 1100f,
             currentPlating = 300f,
-            maxPlating = 4000f, // 7.5% -> 50% 吸收
+            maxPlating = 4000f,
             baseAbsorbEff = 0.90f,
             conversionEff = 0.50f,
             stanceDamageMult = 1.0f,
@@ -104,7 +102,6 @@ class CrystalShipMathTest {
                 holdTimerRemaining = 0f,
             ),
         )
-        // 即使防抖期内，镀层跌破 25% 紧急线也必须立即回切凝晶态
         assertFalse(
             CrystalShipMath.latticeShiftAiDecision(
                 currentlyPrecipitate = true,
@@ -116,7 +113,6 @@ class CrystalShipMathTest {
                 holdTimerRemaining = 2.0f,
             ),
         )
-        // 正常保持窗口内避免边界抖动
         assertTrue(
             CrystalShipMath.latticeShiftAiDecision(
                 currentlyPrecipitate = true,
@@ -153,5 +149,256 @@ class CrystalShipMathTest {
         )
         assertEquals(6.0f, extreme.selfTimeMult, 1e-4f)
         assertEquals(0.25f, extreme.targetTimeMult, 1e-4f)
+    }
+
+    @Test
+    fun `supercoolingSuppressionStats interpolates mobility penalty and bonuses by effectLevel`() {
+        val half = CrystalShipMath.supercoolingSuppressionStats(
+            generalBonus = 1.0f,
+            rangeBonus = 0.50f,
+            mobilityPenalty = 0.60f,
+            effectLevel = 0.5f,
+        )
+        assertEquals(0.70f, half.mobilityMult, 1e-4f)
+        assertEquals(50f, half.generalBonusPercent, 1e-4f)
+        assertEquals(25f, half.rangeBonusPercent, 1e-4f)
+
+        val fullDawn = CrystalShipMath.supercoolingSuppressionStats(
+            generalBonus = 2.5f,
+            rangeBonus = 0.80f,
+            mobilityPenalty = 0.60f,
+            effectLevel = 1.0f,
+        )
+        assertEquals(0.40f, fullDawn.mobilityMult, 1e-4f)
+        assertEquals(250f, fullDawn.generalBonusPercent, 1e-4f)
+        assertEquals(80f, fullDawn.rangeBonusPercent, 1e-4f)
+    }
+
+    @Test
+    fun `advanceLargeWeaponExtraFlux charges single-shot once per cycle and beams scaled by charge`() {
+        val shotState = LargeWeaponFluxTrackerState()
+        assertEquals(
+            0f,
+            CrystalShipMath.advanceLargeWeaponExtraFlux(
+                state = shotState,
+                isBeam = false,
+                isBurstBeam = false,
+                isFiring = true,
+                isInBurst = false,
+                isInterruptibleBurst = false,
+                chargeLevel = 0.6f,
+                cooldownRemaining = 0f,
+                burstRemaining = 0f,
+                fluxCostToFire = 3500f,
+                beamFluxPerSecond = 0f,
+                extraFluxRatio = 1.0f,
+                dt = 0.05f,
+            ),
+            1e-4f,
+        )
+        assertEquals(
+            3500f,
+            CrystalShipMath.advanceLargeWeaponExtraFlux(
+                state = shotState,
+                isBeam = false,
+                isBurstBeam = false,
+                isFiring = true,
+                isInBurst = false,
+                isInterruptibleBurst = false,
+                chargeLevel = 1.0f,
+                cooldownRemaining = 0f,
+                burstRemaining = 0f,
+                fluxCostToFire = 3500f,
+                beamFluxPerSecond = 0f,
+                extraFluxRatio = 1.0f,
+                dt = 0.05f,
+            ),
+            1e-4f,
+        )
+        assertEquals(
+            0f,
+            CrystalShipMath.advanceLargeWeaponExtraFlux(
+                state = shotState,
+                isBeam = false,
+                isBurstBeam = false,
+                isFiring = true,
+                isInBurst = false,
+                isInterruptibleBurst = false,
+                chargeLevel = 0.98f,
+                cooldownRemaining = 5.5f,
+                burstRemaining = 0f,
+                fluxCostToFire = 3500f,
+                beamFluxPerSecond = 0f,
+                extraFluxRatio = 1.0f,
+                dt = 0.05f,
+            ),
+            1e-4f,
+        )
+        assertEquals(
+            0f,
+            CrystalShipMath.advanceLargeWeaponExtraFlux(
+                state = shotState,
+                isBeam = false,
+                isBurstBeam = false,
+                isFiring = false,
+                isInBurst = false,
+                isInterruptibleBurst = false,
+                chargeLevel = 0f,
+                cooldownRemaining = 2.0f,
+                burstRemaining = 0f,
+                fluxCostToFire = 3500f,
+                beamFluxPerSecond = 0f,
+                extraFluxRatio = 1.0f,
+                dt = 0.05f,
+            ),
+            1e-4f,
+        )
+        assertEquals(
+            3500f,
+            CrystalShipMath.advanceLargeWeaponExtraFlux(
+                state = shotState,
+                isBeam = false,
+                isBurstBeam = false,
+                isFiring = true,
+                isInBurst = false,
+                isInterruptibleBurst = false,
+                chargeLevel = 1.0f,
+                cooldownRemaining = 0f,
+                burstRemaining = 0f,
+                fluxCostToFire = 3500f,
+                beamFluxPerSecond = 0f,
+                extraFluxRatio = 1.0f,
+                dt = 0.05f,
+            ),
+            1e-4f,
+        )
+
+        val beamState = LargeWeaponFluxTrackerState()
+        assertEquals(
+            93.35f,
+            CrystalShipMath.advanceLargeWeaponExtraFlux(
+                state = beamState,
+                isBeam = true,
+                isBurstBeam = true,
+                isFiring = true,
+                isInBurst = true,
+                isInterruptibleBurst = false,
+                chargeLevel = 0.5f,
+                cooldownRemaining = 0f,
+                burstRemaining = 2.5f,
+                fluxCostToFire = 9000f,
+                beamFluxPerSecond = 1867f,
+                extraFluxRatio = 1.0f,
+                dt = 0.1f,
+            ),
+            1e-2f,
+        )
+        assertEquals(
+            186.7f,
+            CrystalShipMath.advanceLargeWeaponExtraFlux(
+                state = beamState,
+                isBeam = true,
+                isBurstBeam = true,
+                isFiring = true,
+                isInBurst = true,
+                isInterruptibleBurst = false,
+                chargeLevel = 1.0f,
+                cooldownRemaining = 0f,
+                burstRemaining = 2.4f,
+                fluxCostToFire = 9000f,
+                beamFluxPerSecond = 1867f,
+                extraFluxRatio = 1.0f,
+                dt = 0.1f,
+            ),
+            1e-2f,
+        )
+        assertEquals(
+            0f,
+            CrystalShipMath.advanceLargeWeaponExtraFlux(
+                state = beamState,
+                isBeam = true,
+                isBurstBeam = true,
+                isFiring = true,
+                isInBurst = false,
+                isInterruptibleBurst = false,
+                chargeLevel = 0.3f,
+                cooldownRemaining = 4.2f,
+                burstRemaining = 0f,
+                fluxCostToFire = 9000f,
+                beamFluxPerSecond = 1867f,
+                extraFluxRatio = 1.0f,
+                dt = 0.1f,
+            ),
+            1e-4f,
+        )
+    }
+
+    @Test
+    fun `advanceLargeWeaponExtraFlux settles interruptible burst without double-charging first shot`() {
+        val state = LargeWeaponFluxTrackerState()
+        val shot1 = CrystalShipMath.advanceLargeWeaponExtraFlux(
+            state = state,
+            isBeam = false,
+            isBurstBeam = false,
+            isFiring = true,
+            isInBurst = true,
+            isInterruptibleBurst = true,
+            chargeLevel = 1.0f,
+            cooldownRemaining = 0f,
+            burstRemaining = 0.45f,
+            fluxCostToFire = 200f,
+            beamFluxPerSecond = 0f,
+            extraFluxRatio = 1.0f,
+            dt = 0.02f,
+        )
+        assertEquals(200f, shot1, 1e-4f)
+        val firstJumpNextFrame = CrystalShipMath.advanceLargeWeaponExtraFlux(
+            state = state,
+            isBeam = false,
+            isBurstBeam = false,
+            isFiring = true,
+            isInBurst = true,
+            isInterruptibleBurst = true,
+            chargeLevel = 1.0f,
+            cooldownRemaining = 0.15f,
+            burstRemaining = 0.43f,
+            fluxCostToFire = 200f,
+            beamFluxPerSecond = 0f,
+            extraFluxRatio = 1.0f,
+            dt = 0.02f,
+        )
+        assertEquals(0f, firstJumpNextFrame, 1e-4f)
+        val mid = CrystalShipMath.advanceLargeWeaponExtraFlux(
+            state = state,
+            isBeam = false,
+            isBurstBeam = false,
+            isFiring = true,
+            isInBurst = true,
+            isInterruptibleBurst = true,
+            chargeLevel = 1.0f,
+            cooldownRemaining = 0.05f,
+            burstRemaining = 0.35f,
+            fluxCostToFire = 200f,
+            beamFluxPerSecond = 0f,
+            extraFluxRatio = 1.0f,
+            dt = 0.02f,
+        )
+        assertEquals(0f, mid, 1e-4f)
+        val shot2 = CrystalShipMath.advanceLargeWeaponExtraFlux(
+            state = state,
+            isBeam = false,
+            isBurstBeam = false,
+            isFiring = true,
+            isInBurst = true,
+            isInterruptibleBurst = true,
+            chargeLevel = 1.0f,
+            cooldownRemaining = 0.15f,
+            burstRemaining = 0.25f,
+            fluxCostToFire = 200f,
+            beamFluxPerSecond = 0f,
+            extraFluxRatio = 1.0f,
+            dt = 0.02f,
+        )
+        assertEquals(200f, shot2, 1e-4f)
     }
 }

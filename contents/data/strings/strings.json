@@ -540,6 +540,13 @@
 		"ui.hullmod.crystal_shard_field.line.intercept": "最多维持 %count%枚环绕再生微晶，自动俯冲拦截迫近敌方导弹与战机。",
 		"ui.hullmod.crystal_shard_field.line.close_strike": "敌舰贴近近距圈时，微晶主动撞击造成能量伤害并附加 %stacks%层极寒。",
 
+		"ui.hullmod.crystal_superconducting_vein.desc": "孪晶双翼内嵌的高密度超导晶脉将整舰冷能汇入舰首大型导槽，以成倍辐能负载换取毁灭性的越级主炮输出。",
+		"ui.hullmod.crystal_superconducting_vein.row.damage.label": "大型武器槽位武器伤害",
+		"ui.hullmod.crystal_superconducting_vein.row.damage.value": "%pct%",
+		"ui.hullmod.crystal_superconducting_vein.row.flux.label": "大型武器槽位辐能产出",
+		"ui.hullmod.crystal_superconducting_vein.row.flux.value": "%pct%",
+		"ui.hullmod.crystal_superconducting_vein.line.detail": "挂载于本舰大型武器槽位的武器伤害提升 %dmg%，同时其辐能产出提升 %flux%。",
+
 		"system.crystal_lattice_shift.condensed.title": "晶格相变 [凝晶态]",
 		"system.crystal_lattice_shift.condensed.desc": "镀层吸收效率改善 20%%，恢复速率 +50%%",
 		"system.crystal_lattice_shift.precipitate.title": "晶格相变 [析出态]",
@@ -547,6 +554,8 @@
 		"system.crystal_lattice_shift.status.condensed": "凝晶态：镀层强化与加速重铸",
 		"system.crystal_lattice_shift.status.precipitate": "析出态：火力机动强化，镀层停恢易伤",
 
-		"system.crystal_negentropy_gaze.status": "逆熵凝视：时间流速 +%pct%%%"
+		"system.crystal_negentropy_gaze.status": "逆熵凝视：时间流速 +%pct%%%",
+		"system.crystal_supercooling.status.offense": "晶核过冷压制：耗散/射速/伤害/备弹 +%pct%%%",
+		"system.crystal_supercooling.status.range_mobility": "射程 +%range%%%，航速与机动 -%mob%%%"
 	}
 }

@@ -98,5 +98,7 @@ object Desc_astd_surge_fighter : LocalizedDescription("astd_surge_fighter", "SHI
 object Desc_astd_gravwell_interceptor : LocalizedDescription("astd_gravwell_interceptor", "SHIP")
 
 object Desc_astd_hy_101 : LocalizedDescription("astd_hy_101", "SHIP")
+object Desc_astd_hy_102 : LocalizedDescription("astd_hy_102", "SHIP")
 object Desc_astd_crystal_lattice_shift : LocalizedDescription("astd_crystal_lattice_shift", "SHIP_SYSTEM")
 object Desc_astd_crystal_negentropy_gaze : LocalizedDescription("astd_crystal_negentropy_gaze", "SHIP_SYSTEM")
+object Desc_astd_crystal_supercooling_suppression : LocalizedDescription("astd_crystal_supercooling_suppression", "SHIP_SYSTEM")

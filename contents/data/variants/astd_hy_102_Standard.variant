@@ -1,0 +1,43 @@
+{
+  "displayName": "Standard",
+  "fluxCapacitors": 20,
+  "fluxVents": 20,
+  "goalVariant": true,
+  "hullId": "astd_hy_102",
+  "hullMods": [],
+  "permaMods": [],
+  "quality": 1,
+  "sMods": [],
+  "variantId": "astd_hy_102_Standard",
+  "weaponGroups": [
+    {
+      "autofire": false,
+      "mode": "LINKED",
+      "weapons": {
+        "WS0001": "astd_hy_rift_ice_lance"
+      }
+    },
+    {
+      "autofire": true,
+      "mode": "LINKED",
+      "weapons": {
+        "WS0002": "astd_hy_shard_torrent",
+        "WS0003": "astd_hy_shard_torrent"
+      }
+    },
+    {
+      "autofire": true,
+      "mode": "LINKED",
+      "weapons": {
+        "WS0004": "astd_hy_cold_ray"
+      }
+    },
+    {
+      "autofire": true,
+      "mode": "LINKED",
+      "weapons": {
+        "WS0005": "astd_hy_ice_spike"
+      }
+    }
+  ]
+}

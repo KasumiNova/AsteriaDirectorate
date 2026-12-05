@@ -483,3 +483,33 @@ object Wpn_astd_hy_101_crystal_deco : WeaponDataEntry() {
     override val noDpsInTooltip: Boolean = true
     override val number: Int = 9352
 }
+
+object Wpn_astd_hy_102_glow_deco : WeaponDataEntry() {
+    override val id: String = "astd_hy_102_glow_deco"
+    override val name: String = weaponName(id)
+    override val tier: Int = 5
+    override val baseValue: Int = 0
+    override val range: Int = 0
+    override val turnRate: Int = 0
+    override val type: String = "OTHER"
+    override val tags: String = CRYSTAL_PRIVATE_TAGS
+    override val aiHints: Set<AiHint> = setOf(AiHint.SYSTEM)
+    override val tech: String = CRYSTAL_TECH
+    override val noDpsInTooltip: Boolean = true
+    override val number: Int = 9353
+}
+
+object Wpn_astd_hy_102_crystal_deco : WeaponDataEntry() {
+    override val id: String = "astd_hy_102_crystal_deco"
+    override val name: String = weaponName(id)
+    override val tier: Int = 5
+    override val baseValue: Int = 0
+    override val range: Int = 0
+    override val turnRate: Int = 0
+    override val type: String = "OTHER"
+    override val tags: String = CRYSTAL_PRIVATE_TAGS
+    override val aiHints: Set<AiHint> = setOf(AiHint.SYSTEM)
+    override val tech: String = CRYSTAL_TECH
+    override val noDpsInTooltip: Boolean = true
+    override val number: Int = 9354
+}

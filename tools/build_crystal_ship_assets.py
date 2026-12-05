@@ -231,13 +231,33 @@ def draw_crystal_icon(path: Path, shape: str, primary=(115, 228, 255), accent=(1
         d.arc((cx - 22, cy - 14, cx + 22, cy + 14), 15, 165, fill=(accent[0], accent[1], accent[2], 245), width=4)
         d.ellipse((cx - 9, cy - 9, cx + 9, cy + 9), fill=(26, 14, 52, 255), outline=(200, 242, 255, 255), width=2)
         d.polygon([(cx, cy - 6), (cx + 3, cy), (cx, cy + 6), (cx - 3, cy)], fill=(235, 250, 255, 255))
+    elif shape == "superconducting_vein":
+        # Twin wing conduits converging into central oversized crystal cannon core
+        d.polygon([(cx - 21, cy + 12), (cx - 10, cy - 16), (cx - 5, cy - 6), (cx - 12, cy + 16)], fill=(55, 155, 225, 210), outline=(primary[0], primary[1], primary[2], 240))
+        d.polygon([(cx + 21, cy + 12), (cx + 10, cy - 16), (cx + 5, cy - 6), (cx + 12, cy + 16)], fill=(55, 155, 225, 210), outline=(primary[0], primary[1], primary[2], 240))
+        d.line((cx - 16, cy + 10, cx - 4, cy - 2), fill=(215, 248, 255, 255), width=3)
+        d.line((cx + 16, cy + 10, cx + 4, cy - 2), fill=(215, 248, 255, 255), width=3)
+        d.polygon([(cx, cy - 23), (cx + 7, cy - 4), (cx + 4, cy + 19), (cx - 4, cy + 19), (cx - 7, cy - 4)], fill=(primary[0], primary[1], primary[2], 240), outline=(245, 252, 255, 255))
+        d.line((cx, cy - 20, cx, cy + 14), fill=(255, 255, 255, 255), width=3)
+    elif shape == "supercooling_suppression":
+        # Anchored cryogenic lock-down reticle with inward cooling chevrons and frozen core
+        for deg in (0, 60, 120, 180, 240, 300):
+            rad = math.radians(deg - 90)
+            ox, oy = cx + 23 * math.cos(rad), cy + 23 * math.sin(rad)
+            ix, iy = cx + 13 * math.cos(rad), cy + 13 * math.sin(rad)
+            d.line((ox, oy, ix, iy), fill=(primary[0], primary[1], primary[2], 245), width=3)
+        ring = [(cx + 16 * math.cos(math.radians(a - 90)), cy + 16 * math.sin(math.radians(a - 90))) for a in range(0, 360, 60)]
+        d.polygon(ring, outline=(accent[0], accent[1], accent[2], 230), width=3)
+        core = [(cx, cy - 10), (cx + 8, cy), (cx, cy + 10), (cx - 8, cy)]
+        d.polygon(core, fill=(175, 240, 255, 245), outline=(255, 255, 255, 255))
 
     path.parent.mkdir(parents=True, exist_ok=True)
     im.resize((32, 32), Image.Resampling.LANCZOS).save(path)
 
 
-def inspect_lengci_geometry(hull_path: Path) -> None:
+def inspect_hull_geometry(prefix: str) -> None:
     """Print tight non-transparent bbox and rough contour coordinates in Starsector ship space."""
+    hull_path = SHIPS_DIR / f"{prefix}.png"
     im = Image.open(hull_path).convert("RGBA")
     arr = np.array(im)
     alpha = arr[..., 3] > 20
@@ -249,8 +269,7 @@ def inspect_lengci_geometry(hull_path: Path) -> None:
     print(f"Hull {hull_path.name}: size={w}x{h}, img_bbox=({xs.min()},{ys.min()})..({xs.max()},{ys.max()})")
     print(f"  shipX (nose +X) range: [{cy - ys.max():.1f}, {cy - ys.min():.1f}]")
     print(f"  shipY (left +Y) range: [{cx - xs.max():.1f}, {cx - xs.min():.1f}]")
-    # Print crystal tips centers from astd_hy_101_crystal.png
-    crys = np.array(Image.open(SHIPS_DIR / "astd_hy_101_crystal.png").convert("RGBA"))
+    crys = np.array(Image.open(SHIPS_DIR / f"{prefix}_crystal.png").convert("RGBA"))
     cmask = crys[..., 3] > 60
     visited = np.zeros_like(cmask, dtype=bool)
     clusters = []
@@ -277,25 +296,33 @@ def inspect_lengci_geometry(hull_path: Path) -> None:
         print("   ", cl)
 
 
+def process_ship_layers(raw_prefix: str, hull_id: str) -> None:
+    raw_pairs = [
+        (SHIPS_DIR / f"{raw_prefix}.png", SHIPS_DIR / f"{hull_id}.png"),
+        (SHIPS_DIR / f"{raw_prefix}光效.png", SHIPS_DIR / f"{hull_id}_glow.png"),
+        (SHIPS_DIR / f"{raw_prefix}水晶.png", SHIPS_DIR / f"{hull_id}_crystal.png"),
+    ]
+    if all(src.exists() for src, _ in raw_pairs):
+        crop_x0, crop_y0, out_w, out_h = crop_ship_layers_tight(raw_pairs, margin=2)
+        print(f"Cropped {hull_id} layers: origin=({crop_x0},{crop_y0}), size={out_w}x{out_h}")
+    if (SHIPS_DIR / f"{hull_id}.png").exists():
+        build_refit_condensed_layers(hull_id)
+        inspect_hull_geometry(hull_id)
+
+
 def main() -> None:
-    crop_x0, crop_y0, out_w, out_h = crop_ship_layers_tight(
-        [
-            (SHIPS_DIR / "棱刺.png", SHIPS_DIR / "astd_hy_101.png"),
-            (SHIPS_DIR / "棱刺光效.png", SHIPS_DIR / "astd_hy_101_glow.png"),
-            (SHIPS_DIR / "棱刺水晶.png", SHIPS_DIR / "astd_hy_101_crystal.png"),
-        ],
-        margin=2,
-    )
-    print(f"Cropped astd_hy_101 layers: origin=({crop_x0},{crop_y0}), size={out_w}x{out_h}")
-    build_refit_condensed_layers("astd_hy_101")
-    build_pot_fx_assets()
+    process_ship_layers("棱刺", "astd_hy_101")
+    process_ship_layers("孪晶", "astd_hy_102")
+    if FX_SRC.exists():
+        build_pot_fx_assets()
     draw_crystal_icon(HULLMOD_ICONS_OUT / "astd_hy_celestial_crystal.png", "celestial")
     draw_crystal_icon(HULLMOD_ICONS_OUT / "astd_hy_hetero_plating.png", "plating")
     draw_crystal_icon(HULLMOD_ICONS_OUT / "astd_hy_hex_flux_network.png", "flux_network")
     draw_crystal_icon(HULLMOD_ICONS_OUT / "astd_hy_shard_field.png", "shard_field")
+    draw_crystal_icon(HULLMOD_ICONS_OUT / "astd_hy_superconducting_vein.png", "superconducting_vein")
     draw_crystal_icon(SYSTEM_ICONS_OUT / "astd_hy_lattice_shift.png", "lattice_shift")
     draw_crystal_icon(SYSTEM_ICONS_OUT / "astd_hy_negentropy_gaze.png", "negentropy_gaze")
-    inspect_lengci_geometry(SHIPS_DIR / "astd_hy_101.png")
+    draw_crystal_icon(SYSTEM_ICONS_OUT / "astd_hy_supercooling_suppression.png", "supercooling_suppression")
     print("ALL CRYSTAL SHIP ASSETS GENERATED SUCCESSFULLY.")
 
 
