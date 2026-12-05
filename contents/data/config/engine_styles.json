@@ -28,9 +28,14 @@
 		"type":"GLOW"
 	},
 
+	# 寒曜舰船战斗内由 CrystalShipRenderer 绘制自定义引擎羽流，
+	# 将原版 engineColor 与 glowSizeMult 置零以彻底移除装配界面的原版推子及战斗内残留的硬编码白色内核光球，
+	# 保留 engineCampaignColor 与 contrail* 供战役大地图航行与尾迹粒子使用。
 	"ASTD_CRYSTAL":{
-		"engineColor":[135,232,255,255],
+		"engineColor":[0,0,0,0],
 		"engineCampaignColor":[115,228,255,255],
+		"glowAlternateColor":[0,0,0,0],
+		"glowSizeMult":0,
 		"contrailParticleSizeMult":4,
 		"contrailParticleDuration":1.8,
 		"contrailParticleFinalSizeMult":2.6,

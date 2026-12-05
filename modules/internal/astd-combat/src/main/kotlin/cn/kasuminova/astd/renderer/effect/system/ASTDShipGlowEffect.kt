@@ -35,10 +35,7 @@ class ASTDShipGlowEffect : EveryFrameWeaponEffectPlugin {
 
         // 原版每帧覆写 alphaMult，必须修改 color.alpha 才能隐藏装饰武器；共享颜色由 ShipGlowRenderer 恢复。
         try {
-            val sprite = weapon.sprite
-            if (sprite != null) {
-                ShipGlowRenderer.suppressVanillaSprite(sprite)
-            }
+            ShipGlowRenderer.suppressVanillaWeaponSprites(weapon)
         } catch (t: Throwable) {
             warnOnce("sprite.color", t)
         }

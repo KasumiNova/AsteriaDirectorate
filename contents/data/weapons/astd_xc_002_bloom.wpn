@@ -9,8 +9,10 @@
     "renderHints": [
         "RENDER_ADDITIVE"
     ],
-    "turretSprite": "graphics/ships/astd_xc_002_bloom.png",
-    "hardpointSprite": "graphics/ships/astd_xc_002_bloom.png",
+    "turretSprite": "",
+    "turretUnderSprite": "graphics/ships/astd_xc_002_bloom.png",
+    "hardpointSprite": "",
+    "hardpointUnderSprite": "graphics/ships/astd_xc_002_bloom.png",
     "turretOffsets": [
         0,
         0

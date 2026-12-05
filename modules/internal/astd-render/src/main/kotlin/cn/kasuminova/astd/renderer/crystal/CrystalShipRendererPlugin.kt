@@ -8,6 +8,8 @@ import cn.kasuminova.astd.impl.render.ShaderGlState
 import cn.kasuminova.astd.impl.render.ShaderQuadRenderer
 import cn.kasuminova.astd.renderer.boxutil.BoxUtilCombatVfx
 import cn.kasuminova.astd.renderer.boxutil.pool.PooledCombatVfx
+import cn.kasuminova.astd.renderer.shader.crystal.CrystalEngineBatchRenderer
+import cn.kasuminova.astd.renderer.shader.crystal.CrystalEnginePlumeShader
 import cn.kasuminova.astd.renderer.shader.crystal.CrystalShipShaders
 import com.fs.starfarer.api.Global
 import com.fs.starfarer.api.combat.BaseCombatLayeredRenderingPlugin
@@ -15,6 +17,7 @@ import com.fs.starfarer.api.combat.BaseEveryFrameCombatPlugin
 import com.fs.starfarer.api.combat.CombatEngineAPI
 import com.fs.starfarer.api.combat.CombatEngineLayers
 import com.fs.starfarer.api.combat.ShipAPI
+import com.fs.starfarer.api.combat.ShipEngineControllerAPI
 import com.fs.starfarer.api.combat.ViewportAPI
 import com.fs.starfarer.api.input.InputEventAPI
 import org.lwjgl.opengl.GL11
@@ -25,13 +28,20 @@ import org.lwjgl.util.vector.Vector2f
 import java.awt.Color
 import java.util.EnumSet
 import java.util.IdentityHashMap
+import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.max
 import kotlin.math.sin
 import kotlin.random.Random
 
 object CrystalShipRenderer {
 
     private const val ENGINE_KEY = "astd_crystal_ship_renderer"
+    private const val ENGINE_SUPPRESS_KEY = "astd_crystal_engine_plume_suppress"
+    private const val THRUST_RISE_RATE = 3.4f
+    private const val THRUST_FALL_RATE = 2.6f
+    private const val BEND_RATE = 5.5f
+    private val TRANSPARENT_COLOR = Color(0, 0, 0, 0)
     private val log = Global.getLogger(CrystalShipRenderer::class.java)
 
     val STAR_FLASH_POOL = PooledCombatVfx.SpritePoolKey(
@@ -63,9 +73,11 @@ object CrystalShipRenderer {
         if (engine.customData[ENGINE_KEY] is RuntimePlugin) return
         try {
             BoxUtilCombatVfx.ensureReady(engine)
-            val layerPlugin = HullLayerPlugin(engine)
-            val runtimePlugin = RuntimePlugin(engine, layerPlugin)
-            engine.addLayeredRenderingPlugin(layerPlugin)
+            val hullLayerPlugin = HullLayerPlugin(engine)
+            val plumeLayerPlugin = EnginePlumeLayerPlugin(engine)
+            val runtimePlugin = RuntimePlugin(engine, hullLayerPlugin, plumeLayerPlugin)
+            engine.addLayeredRenderingPlugin(plumeLayerPlugin)
+            engine.addLayeredRenderingPlugin(hullLayerPlugin)
             engine.addPlugin(runtimePlugin)
             engine.customData[ENGINE_KEY] = runtimePlugin
         } catch (t: Throwable) {
@@ -162,13 +174,146 @@ object CrystalShipRenderer {
         )
     }
 
+    private class TrackedEngineSlot(
+        val engine: ShipEngineControllerAPI.ShipEngineAPI,
+        val thrustAxisX: Float,
+        val thrustAxisY: Float,
+        val localRelX: Float,
+        val localRelY: Float,
+        val turnMoment: Float,
+        val isLateral: Boolean,
+        val seed: Float,
+        var smoothedThrust: Float = 0.36f,
+        var smoothedBend: Float = 0f,
+        var flowPhase: Float = seed * 17.31f,
+    )
+
     private class TrackedEntry(
         val ship: ShipAPI,
         val state: CrystalShipVisualState,
         var lastBreakCount: Int = 0,
         var tipSparkTimer: Float = 0f,
         var ventInhaleTimer: Float = 0f,
+        var engineSlots: List<TrackedEngineSlot> = emptyList(),
+        var engineSlotsInitialized: Boolean = false,
+        var maxTurnMoment: Float = 0f,
+        var vanillaFlameBaseSuppressed: Boolean = false,
     )
+
+    private class EnginePlumeLayerPlugin(
+        private val engine: CombatEngineAPI,
+    ) : BaseCombatLayeredRenderingPlugin(CombatEngineLayers.BELOW_SHIPS_LAYER) {
+
+        private val batchRenderer = CrystalEngineBatchRenderer()
+        private var engineProgram: Int = 0
+        private var shaderFailed: Boolean = false
+        private var expired: Boolean = false
+        private var timeSeconds: Float = 0f
+
+        var entriesSnapshot: List<TrackedEntry> = emptyList()
+
+        override fun getActiveLayers(): EnumSet<CombatEngineLayers> =
+            EnumSet.of(CombatEngineLayers.BELOW_SHIPS_LAYER)
+
+        override fun getRenderRadius(): Float = Float.MAX_VALUE
+
+        override fun isExpired(): Boolean = expired
+
+        override fun cleanup() {
+            expired = true
+            ShaderCompatibility.deleteProgram(engineProgram)
+            engineProgram = 0
+            batchRenderer.cleanup()
+            entriesSnapshot = emptyList()
+        }
+
+        override fun advance(amount: Float) {
+            if (!engine.isPaused && amount > 0f) {
+                timeSeconds += amount
+            }
+        }
+
+        override fun render(layer: CombatEngineLayers, viewport: ViewportAPI) {
+            if (expired || shaderFailed) return
+            val entries = entriesSnapshot
+            if (entries.isEmpty()) return
+            if (!ensureProgram()) return
+
+            batchRenderer.begin()
+            for (entry in entries) {
+                val ship = entry.ship
+                if (!ship.isAlive || ship.isHulk) continue
+                val shipAlpha = ship.alphaMult.coerceIn(0f, 1f)
+                if (shipAlpha <= 0.01f) continue
+                val cullRadius = ship.collisionRadius.coerceAtLeast(48f) + 380f
+                if (!viewport.isNearViewport(ship.location, cullRadius)) continue
+                val slots = entry.engineSlots
+                if (slots.isEmpty()) continue
+
+                val controller = ship.engineController
+                val extendLen = resolveExtendScale(controller?.extendLengthFraction)
+                val extendWid = resolveExtendScale(controller?.extendWidthFraction)
+                val state = entry.state
+                val shipFacing = ship.facing
+
+                for (slotState in slots) {
+                    val thrust = slotState.smoothedThrust
+                    if (thrust <= 0.01f) continue
+                    val shipEngine = slotState.engine
+                    if (shipEngine.isPermanentlyDisabled) continue
+                    val loc = shipEngine.location ?: continue
+                    val engineSlot = shipEngine.engineSlot ?: continue
+
+                    val worldAngleDeg = shipFacing + engineSlot.angle
+                    val geometry = CrystalEnginePlumeMath.computePlumeQuadGeometry(
+                        anchorX = loc.x,
+                        anchorY = loc.y,
+                        worldAngleDeg = worldAngleDeg,
+                        slotLength = engineSlot.length,
+                        slotWidth = engineSlot.width,
+                        lengthScale = extendLen,
+                        widthScale = extendWid,
+                    )
+                    val slotAlpha = (if (engineSlot.width >= 8f) MAIN_PLUME_ALPHA else AUX_PLUME_ALPHA) * shipAlpha
+                    batchRenderer.appendPlume(
+                        geometry = geometry,
+                        thrust = thrust,
+                        stance = state.stanceBlend,
+                        vent = state.ventLevel,
+                        bend = slotState.smoothedBend,
+                        seed = slotState.seed,
+                        alphaMult = slotAlpha,
+                        flowPhase = slotState.flowPhase,
+                    )
+                }
+            }
+
+            val clip = ShaderClip.world(
+                viewport.center.x,
+                viewport.center.y,
+                viewport.visibleWidth,
+                viewport.visibleHeight,
+            )
+            batchRenderer.flush(engineProgram, clip, timeSeconds)
+        }
+
+        private fun ensureProgram(): Boolean {
+            if (engineProgram != 0) return true
+            return try {
+                engineProgram = CrystalEnginePlumeShader.compileProgram()
+                true
+            } catch (t: Throwable) {
+                shaderFailed = true
+                log.warn("[ASTD] 寒曜舰船能量尾焰着色器编译失败，停用自定义尾焰层", t)
+                false
+            }
+        }
+
+        companion object {
+            private const val MAIN_PLUME_ALPHA = 0.82f
+            private const val AUX_PLUME_ALPHA = 0.72f
+        }
+    }
 
     private class HullLayerPlugin(
         private val engine: CombatEngineAPI,
@@ -201,6 +346,7 @@ object CrystalShipRenderer {
             tipsProgram = 0
             platingProgram = 0
             quadRenderer.cleanup()
+            entriesSnapshot = emptyList()
             onCleanupCallback?.invoke()
             onCleanupCallback = null
         }
@@ -456,9 +602,35 @@ object CrystalShipRenderer {
         }
     }
 
+    private fun resolveExtendScale(shifter: com.fs.starfarer.api.util.ValueShifterAPI?): Float {
+        if (shifter == null) return 1f
+        val delta = shifter.curr - shifter.base
+        if (!delta.isFinite()) return 1f
+        return (1f + delta).coerceIn(0.4f, 2.2f)
+    }
+
+    private fun lerpChannel(a: Int, b: Int, t: Float): Int =
+        (a + (b - a) * t).toInt().coerceIn(0, 255)
+
+    private fun computeContrailColor(stanceBlend: Float, ventLevel: Float): Color {
+        val st = stanceBlend.coerceIn(0f, 1f)
+        val vt = ventLevel.coerceIn(0f, 1f)
+        val baseR = lerpChannel(115, 172, st)
+        val baseG = lerpChannel(228, 92, st)
+        val baseB = lerpChannel(255, 255, st)
+        val baseA = lerpChannel(34, 36, st)
+        return Color(
+            lerpChannel(baseR, 210, vt),
+            lerpChannel(baseG, 240, vt),
+            lerpChannel(baseB, 255, vt),
+            lerpChannel(baseA, 30, vt),
+        )
+    }
+
     private class RuntimePlugin(
         private val engine: CombatEngineAPI,
-        private val layerPlugin: HullLayerPlugin,
+        private val hullLayerPlugin: HullLayerPlugin,
+        private val plumeLayerPlugin: EnginePlumeLayerPlugin,
     ) : BaseEveryFrameCombatPlugin() {
 
         private val tracked = IdentityHashMap<ShipAPI, TrackedEntry>()
@@ -468,22 +640,27 @@ object CrystalShipRenderer {
         private var uiTime: Float = 0f
 
         init {
-            layerPlugin.onCleanupCallback = {
+            hullLayerPlugin.onCleanupCallback = {
                 ShaderCompatibility.deleteProgram(barProgram)
                 barProgram = 0
                 barQuadRenderer.cleanup()
+                plumeLayerPlugin.entriesSnapshot = emptyList()
                 tracked.clear()
             }
         }
 
         fun track(ship: ShipAPI, state: CrystalShipVisualState) {
             if (tracked.containsKey(ship) || ship.isHulk) return
-            tracked[ship] = TrackedEntry(ship, state, lastBreakCount = state.breakEventCount)
+            val entry = TrackedEntry(ship, state, lastBreakCount = state.breakEventCount)
+            syncEngineSlots(entry)
+            suppressVanillaEngines(entry)
+            tracked[ship] = entry
         }
 
         override fun advance(amount: Float, events: MutableList<InputEventAPI>?) {
             if (tracked.isEmpty()) {
-                layerPlugin.entriesSnapshot = emptyList()
+                hullLayerPlugin.entriesSnapshot = emptyList()
+                plumeLayerPlugin.entriesSnapshot = emptyList()
                 return
             }
             val paused = engine.isPaused
@@ -506,8 +683,175 @@ object CrystalShipRenderer {
                     entry.state.advance(amount)
                     advanceBoxUtilAccents(entry, amount)
                 }
+                advanceEngines(entry, amount, paused)
             }
-            layerPlugin.entriesSnapshot = tracked.values.toList()
+            val snapshot = tracked.values.toList()
+            hullLayerPlugin.entriesSnapshot = snapshot
+            plumeLayerPlugin.entriesSnapshot = snapshot
+        }
+
+        private fun syncEngineSlots(entry: TrackedEntry) {
+            val ship = entry.ship
+            val controller = ship.engineController ?: return
+            val shipEngines = controller.shipEngines ?: return
+            if (shipEngines.isEmpty()) {
+                if (entry.engineSlots.isNotEmpty()) {
+                    entry.engineSlots = emptyList()
+                    entry.maxTurnMoment = 0f
+                }
+                entry.engineSlotsInitialized = false
+                return
+            }
+
+            val currentSlots = entry.engineSlots
+            if (entry.engineSlotsInitialized &&
+                currentSlots.size == shipEngines.size &&
+                currentSlots[0].engine === shipEngines[0]
+            ) {
+                return
+            }
+
+            val previousByEngine = if (currentSlots.isNotEmpty()) {
+                IdentityHashMap<ShipEngineControllerAPI.ShipEngineAPI, TrackedEngineSlot>(currentSlots.size).apply {
+                    for (slot in currentSlots) {
+                        put(slot.engine, slot)
+                    }
+                }
+            } else {
+                null
+            }
+
+            val hullId = ship.hullSpec?.hullId ?: ship.id.orEmpty()
+            val shipLoc = ship.location
+            val rad = Math.toRadians((-ship.facing).toDouble())
+            val cosNeg = cos(rad).toFloat()
+            val sinNeg = sin(rad).toFloat()
+
+            val slots = ArrayList<TrackedEngineSlot>(shipEngines.size)
+            var maxMoment = 0f
+            for (i in shipEngines.indices) {
+                val shipEngine = shipEngines[i]
+                val engineSlot = shipEngine.engineSlot ?: continue
+                val slotRad = Math.toRadians(engineSlot.angle.toDouble())
+                val thrustAxisX = -cos(slotRad).toFloat()
+                val thrustAxisY = -sin(slotRad).toFloat()
+
+                val engineLoc = shipEngine.location
+                val localRelX: Float
+                val localRelY: Float
+                if (shipLoc != null && engineLoc != null) {
+                    val dx = engineLoc.x - shipLoc.x
+                    val dy = engineLoc.y - shipLoc.y
+                    localRelX = dx * cosNeg - dy * sinNeg
+                    localRelY = dx * sinNeg + dy * cosNeg
+                } else {
+                    localRelX = 0f
+                    localRelY = 0f
+                }
+
+                val moment = localRelX * thrustAxisY - localRelY * thrustAxisX
+                maxMoment = max(maxMoment, abs(moment))
+                val isLateral = abs(thrustAxisY) > 0.35f
+                val seed = CrystalEnginePlumeMath.computeEngineSeed(hullId, i)
+                val prev = previousByEngine?.get(shipEngine)
+                slots += TrackedEngineSlot(
+                    engine = shipEngine,
+                    thrustAxisX = thrustAxisX,
+                    thrustAxisY = thrustAxisY,
+                    localRelX = localRelX,
+                    localRelY = localRelY,
+                    turnMoment = moment,
+                    isLateral = isLateral,
+                    seed = seed,
+                    smoothedThrust = prev?.smoothedThrust ?: 0.36f,
+                    smoothedBend = prev?.smoothedBend ?: 0f,
+                    flowPhase = prev?.flowPhase ?: (seed * 17.31f),
+                )
+            }
+            entry.engineSlots = slots
+            entry.maxTurnMoment = maxMoment
+            entry.engineSlotsInitialized = slots.size == shipEngines.size
+        }
+
+        private fun suppressVanillaEngines(entry: TrackedEntry) {
+            val controller = entry.ship.engineController ?: return
+            if (!entry.vanillaFlameBaseSuppressed) {
+                controller.flameColorShifter?.setBase(TRANSPARENT_COLOR)
+                entry.vanillaFlameBaseSuppressed = true
+            }
+            val contrailColor = computeContrailColor(entry.state.stanceBlend, entry.state.ventLevel)
+            controller.fadeToOtherColor(ENGINE_SUPPRESS_KEY, TRANSPARENT_COLOR, contrailColor, 1f, 1f)
+        }
+
+        private fun advanceEngines(entry: TrackedEntry, amount: Float, paused: Boolean) {
+            val ship = entry.ship
+            val controller = ship.engineController ?: return
+            syncEngineSlots(entry)
+            suppressVanillaEngines(entry)
+
+            if (paused || amount <= 0f) return
+            val slots = entry.engineSlots
+            if (slots.isEmpty()) return
+
+            val accelerating = controller.isAccelerating
+            val braking = controller.isDecelerating || controller.isAcceleratingBackwards
+            val strafingLeft = controller.isStrafingLeft
+            val strafingRight = controller.isStrafingRight
+            val turningLeft = controller.isTurningLeft
+            val turningRight = controller.isTurningRight
+            val extendLen = resolveExtendScale(controller.extendLengthFraction)
+            val systemLevel = entry.state.systemLevel
+            val maxMoment = entry.maxTurnMoment
+            val angVel = ship.angularVelocity
+            val controllerDisabled = controller.isFlamedOut || controller.isDisabled
+
+            for (slotState in slots) {
+                val shipEngine = slotState.engine
+                val usable = !controllerDisabled && !shipEngine.isDisabled && !shipEngine.isPermanentlyDisabled
+                val targetThrust = CrystalEnginePlumeMath.computeEngineThrustTarget(
+                    usable = usable,
+                    accelerating = accelerating,
+                    braking = braking,
+                    strafingLeft = strafingLeft,
+                    strafingRight = strafingRight,
+                    turningLeft = turningLeft,
+                    turningRight = turningRight,
+                    thrustAxisX = slotState.thrustAxisX,
+                    thrustAxisY = slotState.thrustAxisY,
+                    turnMoment = slotState.turnMoment,
+                    maxMoment = maxMoment,
+                    isLateral = slotState.isLateral,
+                    systemLevel = systemLevel,
+                    extendLengthRatio = extendLen,
+                )
+                val thrustRate = if (targetThrust >= slotState.smoothedThrust) THRUST_RISE_RATE else THRUST_FALL_RATE
+                slotState.smoothedThrust = CrystalEnginePlumeMath.moveToward(
+                    slotState.smoothedThrust,
+                    targetThrust,
+                    thrustRate * amount,
+                )
+
+                val targetBend = CrystalEnginePlumeMath.computeEngineBendTarget(
+                    angularVelocityDegPerSec = angVel,
+                    strafingLeft = strafingLeft,
+                    strafingRight = strafingRight,
+                    thrustAxisX = slotState.thrustAxisX,
+                    thrustAxisY = slotState.thrustAxisY,
+                    localRelX = slotState.localRelX,
+                    localRelY = slotState.localRelY,
+                )
+                slotState.smoothedBend = CrystalEnginePlumeMath.moveToward(
+                    slotState.smoothedBend,
+                    targetBend,
+                    BEND_RATE * amount,
+                )
+                slotState.flowPhase = CrystalEnginePlumeMath.advanceFlowPhase(
+                    currentPhase = slotState.flowPhase,
+                    dt = amount,
+                    thrust = slotState.smoothedThrust,
+                    vent = entry.state.ventLevel,
+                )
+            }
         }
 
         override fun renderInUICoords(viewport: ViewportAPI) {
