@@ -1,0 +1,27 @@
+{
+  "hullName": "棱镜折射端",
+  "hullId": "astd_hy_prism_emitter",
+  "hullSize": "FIGHTER",
+  "spriteName": "graphics/fx/empty.png",
+  "style": "ASTD_CRYSTAL",
+  "height": 4,
+  "width": 4,
+  "center": [2, 2],
+  "collisionRadius": 2,
+  "shieldCenter": [0, 0],
+  "shieldRadius": 2,
+  "viewOffset": 0,
+  "weaponSlots": [
+    {
+      "id": "WS0001",
+      "size": "LARGE",
+      "type": "UNIVERSAL",
+      "mount": "HIDDEN",
+      "arc": 360,
+      "angle": 0,
+      "locations": [0, 0]
+    }
+  ],
+  "engineSlots": [],
+  "bounds": []
+}

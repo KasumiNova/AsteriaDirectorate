@@ -68,7 +68,10 @@ class CrystalEternalCollapseBeamEffect : BeamEffectPlugin {
     }
 
     private fun triggerFrostThunder(engine: CombatEngineAPI, beam: BeamAPI, target: ShipAPI) {
-        val weaponPanelBurst = beam.weapon?.damage?.damage?.let { it * BURST_DURATION } ?: PANEL_BURST_DAMAGE
+        val dpsDamage = beam.damage?.takeIf { it.isDps }?.computeDamageDealt(1f)?.takeIf { it > 0f }
+            ?: beam.damage?.damage?.takeIf { it > 0f }
+            ?: beam.weapon?.damage?.damage
+        val weaponPanelBurst = dpsDamage?.let { it * BURST_DURATION } ?: PANEL_BURST_DAMAGE
         val thunderDamage = weaponPanelBurst * THUNDER_DAMAGE_RATIO
         val hitPoint = Vector2f(beam.to)
         val source = beam.source

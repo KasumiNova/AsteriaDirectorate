@@ -553,6 +553,20 @@
 		"ui.hullmod.crystal_superconducting_vein.row.flux.value": "%pct%",
 		"ui.hullmod.crystal_superconducting_vein.line.detail": "挂载于本舰大型武器槽位的武器伤害提升 %dmg%，同时其辐能产出提升 %flux%。",
 
+		"ui.hullmod.crystal_total_reflection.desc": "折镜外壳由多片高折射率六方镜面晶片错位叠合而成，可大幅削弱入射光束并将来袭射弹以更高动能沿受击外侧晶面策反折返。",
+		"ui.hullmod.crystal_total_reflection.row.beam_dr.label": "光束伤害减免",
+		"ui.hullmod.crystal_total_reflection.row.beam_dr.value": "%pct%",
+		"ui.hullmod.crystal_total_reflection.row.reflect.label": "射弹受击反射概率",
+		"ui.hullmod.crystal_total_reflection.row.reflect.value": "%pct%",
+		"ui.hullmod.crystal_total_reflection.row.speed.label": "反射射弹飞行速率",
+		"ui.hullmod.crystal_total_reflection.row.speed.value": "%pct%",
+		"ui.hullmod.crystal_total_reflection.line.reflect_rule": "被非导弹射弹击中时，有 %reflect% 概率策反该射弹并以 %speed% 飞行速率重定向至受击有效攻击面内最近的敌对单位 (优先舰船，随后战机)。",
+		"ui.hullmod.crystal_total_reflection.section.subsystem": "被动相位子系统",
+		"ui.hullmod.crystal_total_reflection.line.subsystem": "内置子系统 晶格断层虚化：最大 %charges% 次充能，持续 %dur%，每 %regen% 恢复一次充能。检测高威胁重型弹体迫近或短窗镀层骤降时自动进入相位免伤免撞态 (暂停镀层恢复，时间流速 +100%%)。",
+
+		"subsystem.crystal_lattice_phase.name": "晶格断层虚化",
+		"subsystem.crystal_lattice_phase.status.active": "相位免伤免撞，时间流速 +100%%，镀层恢复暂停",
+
 		"system.crystal_lattice_shift.condensed.title": "晶格相变 [凝晶态]",
 		"system.crystal_lattice_shift.condensed.desc": "镀层吸收效率改善 20%%，辐能耗散 +40%%",
 		"system.crystal_lattice_shift.condensed.desc_locked": "镀层吸收效率改善 20%%，辐能耗散 +40%% (锁态 %sec%s，禁用主动排辐)",
@@ -566,6 +580,10 @@
 
 		"system.crystal_negentropy_gaze.status": "逆熵凝视：时间流速 +%pct%%%",
 		"system.crystal_supercooling.status.offense": "晶核过冷压制：耗散/射速/伤害/备弹 +%pct%%%",
-		"system.crystal_supercooling.status.range_mobility": "射程 +%range%%%，航速与机动 -%mob%%%"
+		"system.crystal_supercooling.status.range_mobility": "射程 +%range%%%，航速与机动 -%mob%%%",
+		"system.crystal_prism_refraction.status.active": "棱镜分光：3 道传送门折射复制 (%dmg%%% 伤害 / %flux%%% 辐能)",
+		"system.crystal_prism_refraction.info.no_target": "需锁定目标",
+		"system.crystal_prism_refraction.info.out_of_range": "超出射程",
+		"system.crystal_prism_refraction.info.ready": "就绪"
 	}
 }

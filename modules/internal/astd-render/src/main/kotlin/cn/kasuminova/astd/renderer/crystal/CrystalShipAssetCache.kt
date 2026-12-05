@@ -37,6 +37,7 @@ object CrystalShipAssetCache {
     const val TEX_FLASH_IMPACT = "graphics/fx/astd_crystal_flash_impact.png"
     const val TEX_SHATTER_RING = "graphics/fx/astd_crystal_shatter_ring.png"
     const val TEX_TRAIL_SIPHON = "graphics/fx/astd_crystal_trail_siphon.png"
+    const val TEX_LATTICE_PHASE_ICON = "graphics/icons/hullsys/astd_hy_lattice_phase.png"
 
     const val SDF_PAD_PX = 24
     private const val SDF_MAX_DIST_PX = 24f
@@ -55,6 +56,7 @@ object CrystalShipAssetCache {
             TEX_FLASH_IMPACT,
             TEX_SHATTER_RING,
             TEX_TRAIL_SIPHON,
+            TEX_LATTICE_PHASE_ICON,
         )
         val settings = Global.getSettings()
         for (path in paths) {
@@ -80,7 +82,7 @@ object CrystalShipAssetCache {
             val isCrystal = hullId.startsWith("astd_hy_") || spec.builtInMods.contains("astd_hy_celestial_crystal")
             if (!isCrystal) continue
             val baseSprite = spec.spriteName ?: continue
-            if (!baseSprite.endsWith(".png")) continue
+            if (!baseSprite.startsWith("graphics/ships/") || !baseSprite.endsWith(".png")) continue
             val prefix = baseSprite.removeSuffix(".png")
             maskPaths += "${prefix}_glow.png"
             maskPaths += "${prefix}_crystal.png"

@@ -1,0 +1,27 @@
+{
+  "id": "astd_hy_103_glow_deco",
+  "specClass": "beam",
+  "type": "DECORATIVE",
+  "size": "LARGE",
+  "everyFrameEffect": "cn.kasuminova.astd.combat.hullmods.crystal.CrystalShipDecoEffect",
+  "showDamageWhenDecorative": false,
+  "renderBelowAllWeapons": true,
+  "renderHints": [
+    "RENDER_ADDITIVE"
+  ],
+  "turretSprite": "",
+  "turretUnderSprite": "graphics/ships/astd_hy_103_glow_refit.png",
+  "hardpointSprite": "",
+  "hardpointUnderSprite": "graphics/ships/astd_hy_103_glow_refit.png",
+  "turretOffsets": [0, 0],
+  "turretAngleOffsets": [0],
+  "hardpointOffsets": [0, 0],
+  "hardpointAngleOffsets": [0],
+  "fringeColor": [115, 228, 255, 220],
+  "coreColor": [210, 245, 255, 235],
+  "glowColor": [115, 228, 255, 220],
+  "width": 1.0,
+  "textureType": "ROUGH",
+  "textureScrollSpeed": 1.0,
+  "pixelsPerTexel": 1.0
+}

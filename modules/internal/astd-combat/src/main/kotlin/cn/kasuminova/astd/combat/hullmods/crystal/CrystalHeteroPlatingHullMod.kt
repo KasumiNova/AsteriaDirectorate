@@ -53,7 +53,7 @@ class CrystalHeteroPlatingHullMod : BaseHullMod() {
         val CONVERSION_EFFICIENCY = ScalingEntry(0.45f, 0.40f, 0.25f)
 
         private const val MOD_DAMAGE_ID = "astd_crystal_hetero_plating_absorb"
-        private const val MOD_PLATING_EMP_ID = "astd_crystal_hetero_plating_emp_guard"
+        private const val MOD_PLATING_EMP_ID = CrystalShipIds.MOD_PLATING_EMP_GUARD
         private const val EMP_PROBE_EPSILON = 1e-5f
         private const val HUD_KEY = "astd_crystal_hetero_plating_hud"
         private const val HUD_ICON = "graphics/hullmods/astd_hy_hetero_plating.png"
@@ -269,8 +269,9 @@ class CrystalHeteroPlatingHullMod : BaseHullMod() {
             guardAgainstTrueDamage(maxP)
 
             val stanceRegenMult = (ship.customData[CrystalShipIds.DATA_STANCE_REGEN_MULT] as? Float) ?: 1f
+            val regenPaused = (ship.customData[CrystalShipIds.DATA_PLATING_REGEN_PAUSED] as? Boolean == true) || ship.isPhased
             val tracker = ship.fluxTracker
-            val canRegen = !tracker.isVenting && !tracker.isOverloaded && stanceRegenMult > 0.001f && current < maxP
+            val canRegen = !tracker.isVenting && !tracker.isOverloaded && !regenPaused && stanceRegenMult > 0.001f && current < maxP
             var regeneratedThisFrame = false
 
             if (canRegen) {
@@ -334,7 +335,11 @@ class CrystalHeteroPlatingHullMod : BaseHullMod() {
             val hitBaseDamage = if (dmg.baseDamage > 0f) dmg.baseDamage else dmg.damage
             val baseHitStrength = ASTDArmorDamageReduction.hitStrength(dmg.type, hitBaseDamage, isBeam)
             val hitStrength = dmg.stats?.hitStrengthBonus?.computeEffective(baseHitStrength) ?: baseHitStrength
-            val damageTakenMult = resolvePlatingDamageTakenMult(dmg.type)
+            val damageTakenMult = resolvePlatingDamageTakenMult(dmg.type, isBeam)
+            val realEmpMult = CrystalShipMath.effectiveStatExcludingMult(
+                ship.mutableStats.empDamageTakenMult,
+                MOD_PLATING_EMP_ID,
+            ).coerceIn(0f, CrystalShipMath.MAX_PURE_EMP_EFFECTIVE_MULT)
 
             val res = CrystalShipMath.resolvePlatingHit(
                 incomingDamage = incomingDmg,
@@ -352,6 +357,7 @@ class CrystalHeteroPlatingHullMod : BaseHullMod() {
                 effectiveArmorMult = 1f,
                 maxArmorDamageReduction = ship.mutableStats.maxArmorDamageReduction.modifiedValue,
                 damageTakenMult = damageTakenMult,
+                empDamageTakenMult = realEmpMult,
             )
 
             applyPlatingConsumption(res, point ?: ship.location)
@@ -401,12 +407,19 @@ class CrystalHeteroPlatingHullMod : BaseHullMod() {
                 resObj.damageToShields <= 0f &&
                 resObj.overMaxDamageToShields <= 0f
             if (isPureEmpHit && current > 0f && maxP > 0f && currentEmpStatMult > 0f && currentEmpStatMult < 0.999f) {
-                val rawEmp = (appliedEmp / currentEmpStatMult).coerceAtLeast(0f)
+                val empStat = ship.mutableStats.empDamageTakenMult
+                val totalEmpMult = empStat.modifiedValue
+                val realEmpMult = CrystalShipMath.effectiveStatExcludingMult(empStat, MOD_PLATING_EMP_ID)
+                val effectiveEmp = CrystalShipMath.resolvePureEmpPlatingInput(
+                    appliedEmp = appliedEmp,
+                    totalEmpMult = totalEmpMult,
+                    realEmpMultWithoutProbe = realEmpMult,
+                )
                 val stanceDmgMult = (ship.customData[CrystalShipIds.DATA_STANCE_DAMAGE_MULT] as? Float) ?: 1f
                 val res = CrystalShipMath.resolvePlatingHit(
                     incomingDamage = 0f,
                     damageType = DamageType.ENERGY,
-                    incomingEmp = rawEmp,
+                    incomingEmp = effectiveEmp,
                     currentPlating = current,
                     maxPlating = maxP,
                     baseAbsorbEff = values.baseAbsorbEff,
@@ -444,9 +457,10 @@ class CrystalHeteroPlatingHullMod : BaseHullMod() {
             }
         }
 
-        private fun resolvePlatingDamageTakenMult(damageType: DamageType): Float {
+        private fun resolvePlatingDamageTakenMult(damageType: DamageType, isBeam: Boolean): Float {
             val stats = ship.mutableStats
             val shieldMult = stats.shieldDamageTakenMult.modifiedValue.coerceAtLeast(0f)
+            val beamMult = if (isBeam) stats.beamDamageTakenMult.modifiedValue.coerceAtLeast(0f) else 1f
             val typeMult = when (damageType) {
                 DamageType.KINETIC ->
                     stats.kineticDamageTakenMult.modifiedValue.coerceAtLeast(0f) *
@@ -462,7 +476,7 @@ class CrystalHeteroPlatingHullMod : BaseHullMod() {
                         stats.fragmentationShieldDamageTakenMult.modifiedValue.coerceAtLeast(0f)
                 DamageType.OTHER -> 1f
             }
-            return (shieldMult * typeMult).coerceAtLeast(0f)
+            return (shieldMult * beamMult * typeMult).coerceAtLeast(0f)
         }
 
         private fun syncPlatingEmpGuard(maxP: Float) {

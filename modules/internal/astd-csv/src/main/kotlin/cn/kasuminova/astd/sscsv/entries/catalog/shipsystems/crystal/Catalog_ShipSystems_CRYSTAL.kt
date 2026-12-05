@@ -84,3 +84,29 @@ object Sys_astd_crystal_supercooling_suppression : ShipSystemWithSystemFileEntry
         "canUseWhileRightClickSystemOn" to "true",
     )
 }
+
+object Sys_astd_crystal_prism_refraction : ShipSystemWithSystemFileEntry() {
+    override val id: String = "astd_crystal_prism_refraction"
+    override val name: String = systemName(id)
+
+    override val systemType: String = "STAT_MOD"
+    override val aiType: String = "CUSTOM"
+    override val aiScript: String =
+        "cn.kasuminova.astd.combat.shipsystems.crystal.CrystalPrismRefractionAI"
+    override val statsScript: String =
+        "cn.kasuminova.astd.combat.shipsystems.crystal.CrystalPrismRefractionStats"
+
+    override val chargeUp: Double = 0.25
+    override val active: Double = 4.0
+    override val down: Double = 0.25
+    override val cooldown: Double = 12.0
+
+    override val icon: String = "graphics/icons/hullsys/astd_hy_prism_refraction.png"
+    override val useSound: String = "system_entropy"
+    override val loopSound: String = "system_high_energy_focus_loop"
+    override val deactivateSound: String = "system_high_energy_focus_deactivate"
+
+    override val extraSystemRawFields: Map<String, String> = linkedMapOf(
+        "canUseWhileRightClickSystemOn" to "true",
+    )
+}

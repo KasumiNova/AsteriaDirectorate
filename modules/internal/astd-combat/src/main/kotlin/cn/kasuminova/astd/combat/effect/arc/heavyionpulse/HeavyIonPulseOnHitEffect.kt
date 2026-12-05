@@ -3,6 +3,8 @@ package cn.kasuminova.astd.combat.effect.arc.heavyionpulse
 import cn.kasuminova.astd.api.buff.buffHost
 import cn.kasuminova.astd.api.buff.getOrCreateBuffByWeapon
 import cn.kasuminova.astd.combat.effect.base.SicWeaponUpgradeFlags
+import cn.kasuminova.astd.combat.hullmods.crystal.CrystalShipIds
+import cn.kasuminova.astd.combat.hullmods.crystal.CrystalShipMath
 import cn.kasuminova.astd.impl.combat.CombatRandom
 import cn.kasuminova.astd.impl.difficulty.DifficultyTuningImpl
 import com.fs.starfarer.api.Global
@@ -69,7 +71,10 @@ class HeavyIonPulseOnHitEffect : OnHitEffectPlugin {
         }
 
         if (HeavyIonPulseTuning.pierceActive(values.isPlayer, DifficultyTuningImpl.fixedScale)) {
-            val mult = ship.mutableStats.empDamageTakenMult.modifiedValue
+            val mult = CrystalShipMath.effectiveStatExcludingMult(
+                ship.mutableStats.empDamageTakenMult,
+                CrystalShipIds.MOD_PLATING_EMP_GUARD,
+            )
             val extra = HeavyIonPulseTuning.empPierceExtra(baseEmp + arcEmp, mult)
             val applied = HeavyIonPulseTuning.empPierceApplied(extra, mult)
             if (applied > 0f) {

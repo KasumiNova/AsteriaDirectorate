@@ -63,7 +63,10 @@ class CrystalGlacialCutterBeamEffect : BeamEffectPlugin {
             pendingFragTime = 0f
             return
         }
-        val fullPanelDamage = beam.weapon?.damage?.damage?.let { it * BURST_DURATION }?.coerceAtLeast(1f) ?: PANEL_BURST_DAMAGE
+        val dpsDamage = beam.damage?.takeIf { it.isDps }?.computeDamageDealt(1f)?.takeIf { it > 0f }
+            ?: beam.damage?.damage?.takeIf { it > 0f }
+            ?: beam.weapon?.damage?.damage
+        val fullPanelDamage = dpsDamage?.let { it * BURST_DURATION }?.coerceAtLeast(1f) ?: PANEL_BURST_DAMAGE
         val extraFragRatio = DifficultyTuningImpl.valueFor(EXTRA_FRAG_RATIO, (beam.source?.owner ?: 1) == 0).coerceAtLeast(0f)
         pendingFragTime += amount
 

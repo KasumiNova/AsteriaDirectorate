@@ -250,6 +250,29 @@ def draw_crystal_icon(path: Path, shape: str, primary=(115, 228, 255), accent=(1
         d.polygon(ring, outline=(accent[0], accent[1], accent[2], 230), width=3)
         core = [(cx, cy - 10), (cx + 8, cy), (cx, cy + 10), (cx - 8, cy)]
         d.polygon(core, fill=(175, 240, 255, 245), outline=(255, 255, 255, 255))
+    elif shape == "total_reflection":
+        # Faceted mirror crystal reflecting an incoming beam back at high energy
+        mirror = [(cx - 4, cy - 20), (cx + 4, cy - 20), (cx + 10, cy), (cx + 4, cy + 20), (cx - 4, cy + 20), (cx - 10, cy)]
+        d.polygon(mirror, fill=(45, 130, 200, 210), outline=(225, 250, 255, 255))
+        d.line((cx - 23, cy - 12, cx - 7, cy), fill=(primary[0], primary[1], primary[2], 185), width=3)
+        d.line((cx - 7, cy, cx - 23, cy + 14), fill=(240, 252, 255, 255), width=4)
+        d.line((cx + 7, cy, cx + 22, cy - 13), fill=(accent[0], accent[1], accent[2], 245), width=4)
+        d.polygon([(cx + 24, cy - 15), (cx + 16, cy - 15), (cx + 21, cy - 7)], fill=(235, 248, 255, 255))
+    elif shape == "prism_refraction":
+        # Central prism splitting one beam into three refractive portal beams
+        prism = [(cx, cy - 16), (cx + 14, cy + 11), (cx - 14, cy + 11)]
+        d.polygon(prism, fill=(55, 145, 215, 215), outline=(235, 252, 255, 255))
+        d.line((cx - 23, cy + 2, cx - 6, cy + 2), fill=(245, 252, 255, 255), width=3)
+        for ty, col in [(-14, (115, 228, 255, 255)), (2, (220, 248, 255, 255)), (17, (186, 128, 255, 255))]:
+            d.line((cx + 6, cy + 2, cx + 23, cy + ty), fill=col, width=3)
+            d.ellipse((cx + 20, cy + ty - 3, cx + 26, cy + ty + 3), fill=(245, 252, 255, 255))
+    elif shape == "lattice_phase":
+        # Split ghostly crystal silhouette symbolizing lattice fault phasing
+        ghost = [(cx - 8, cy - 19), (cx + 1, cy), (cx - 8, cy + 19), (cx - 18, cy)]
+        d.polygon(ghost, fill=(135, 95, 225, 155), outline=(195, 160, 255, 225))
+        solid = [(cx + 7, cy - 19), (cx + 18, cy), (cx + 7, cy + 19), (cx - 3, cy)]
+        d.polygon(solid, fill=(95, 215, 255, 235), outline=(240, 252, 255, 255))
+        d.line((cx - 1, cy - 22, cx - 1, cy + 22), fill=(255, 255, 255, 235), width=2)
 
     path.parent.mkdir(parents=True, exist_ok=True)
     im.resize((32, 32), Image.Resampling.LANCZOS).save(path)
@@ -313,6 +336,7 @@ def process_ship_layers(raw_prefix: str, hull_id: str) -> None:
 def main() -> None:
     process_ship_layers("棱刺", "astd_hy_101")
     process_ship_layers("孪晶", "astd_hy_102")
+    process_ship_layers("折镜", "astd_hy_103")
     if FX_SRC.exists():
         build_pot_fx_assets()
     draw_crystal_icon(HULLMOD_ICONS_OUT / "astd_hy_celestial_crystal.png", "celestial")
@@ -320,9 +344,12 @@ def main() -> None:
     draw_crystal_icon(HULLMOD_ICONS_OUT / "astd_hy_hex_flux_network.png", "flux_network")
     draw_crystal_icon(HULLMOD_ICONS_OUT / "astd_hy_shard_field.png", "shard_field")
     draw_crystal_icon(HULLMOD_ICONS_OUT / "astd_hy_superconducting_vein.png", "superconducting_vein")
+    draw_crystal_icon(HULLMOD_ICONS_OUT / "astd_hy_total_reflection.png", "total_reflection")
     draw_crystal_icon(SYSTEM_ICONS_OUT / "astd_hy_lattice_shift.png", "lattice_shift")
     draw_crystal_icon(SYSTEM_ICONS_OUT / "astd_hy_negentropy_gaze.png", "negentropy_gaze")
     draw_crystal_icon(SYSTEM_ICONS_OUT / "astd_hy_supercooling_suppression.png", "supercooling_suppression")
+    draw_crystal_icon(SYSTEM_ICONS_OUT / "astd_hy_prism_refraction.png", "prism_refraction")
+    draw_crystal_icon(SYSTEM_ICONS_OUT / "astd_hy_lattice_phase.png", "lattice_phase")
     print("ALL CRYSTAL SHIP ASSETS GENERATED SUCCESSFULLY.")
 
 

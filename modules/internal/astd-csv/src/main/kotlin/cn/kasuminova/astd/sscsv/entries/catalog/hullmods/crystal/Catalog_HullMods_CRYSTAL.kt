@@ -66,3 +66,15 @@ object HullMod_astd_hy_superconducting_vein : HullModEntry() {
     override val short: String = SsI18n.t("hullmod.$id.short")
     override val sprite: String = "graphics/hullmods/astd_hy_superconducting_vein.png"
 }
+
+object HullMod_astd_hy_total_reflection : HullModEntry() {
+    override val id: String = "astd_hy_total_reflection"
+    override val name: String = hullmodName(id)
+    override val tier: Int = 3
+    override val rarity: Int = 1
+    override val tech: String = TECH_CRYSTAL
+    override val tags: String = TAGS_BUILTIN
+    override val script: String = "cn.kasuminova.astd.combat.hullmods.crystal.CrystalTotalReflectionHullMod"
+    override val short: String = SsI18n.t("hullmod.$id.short")
+    override val sprite: String = "graphics/hullmods/astd_hy_total_reflection.png"
+}

@@ -2,6 +2,8 @@ package cn.kasuminova.astd.combat.hullmods.lens
 
 import cn.kasuminova.astd.combat.hullmods.lens.GravEmFieldHullMod.Companion.isZw002Ship
 import cn.kasuminova.astd.combat.shipsystems.GravStormSystemStats
+import cn.kasuminova.astd.combat.hullmods.crystal.CrystalShipIds
+import cn.kasuminova.astd.combat.hullmods.crystal.CrystalShipMath
 import cn.kasuminova.astd.impl.difficulty.DifficultyTuningImpl
 import cn.kasuminova.astd.internal.i18n.I18n
 import cn.kasuminova.astd.renderer.effect.lens.GravEmFieldMagneticVisual
@@ -151,7 +153,7 @@ class GravEmFieldHullMod : BaseHullMod() {
 
         val empStat = stats.empDamageTakenMult
         empStat.unmodifyMult(modId)
-        val currentEmp = empStat.modifiedValue
+        val currentEmp = CrystalShipMath.effectiveStatExcludingMult(empStat, CrystalShipIds.MOD_PLATING_EMP_GUARD)
         if (currentEmp > 0f) {
             val shifted = currentEmp + values.empResistReduction * scale
             empStat.modifyMult(modId, shifted / currentEmp)

@@ -243,7 +243,7 @@ object CrystalShipRenderer {
             for (entry in entries) {
                 val ship = entry.ship
                 if (!ship.isAlive || ship.isHulk) continue
-                val shipAlpha = ship.alphaMult.coerceIn(0f, 1f)
+                val shipAlpha = ship.combinedAlphaMult.coerceIn(0f, 1f)
                 if (shipAlpha <= 0.01f) continue
                 val cullRadius = ship.collisionRadius.coerceAtLeast(48f) + 380f
                 if (!viewport.isNearViewport(ship.location, cullRadius)) continue
@@ -405,7 +405,7 @@ object CrystalShipRenderer {
                 crystalSpritePath = "",
             )
             val assets = CrystalShipAssetCache.assetsFor(hullId, paths) ?: return
-            val shipAlpha = ship.alphaMult.coerceIn(0f, 1f)
+            val shipAlpha = ship.combinedAlphaMult.coerceIn(0f, 1f)
             if (shipAlpha <= 0.01f) return
 
             val facing = BoxUtilCombatVfx.normalizeFacingDeg(ship.facing - 90f)

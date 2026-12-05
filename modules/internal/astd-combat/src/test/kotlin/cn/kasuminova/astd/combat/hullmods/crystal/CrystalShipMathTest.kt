@@ -1,6 +1,7 @@
 package cn.kasuminova.astd.combat.hullmods.crystal
 
 import com.fs.starfarer.api.combat.DamageType
+import com.fs.starfarer.api.combat.MutableStat
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -487,5 +488,263 @@ class CrystalShipMathTest {
             dt = 0.02f,
         )
         assertEquals(200f, shot2, 1e-4f)
+    }
+
+    @Test
+    fun `isProjectileImminentThreat detects incoming hits and ignores diverging or distant shots`() {
+        assertTrue(
+            CrystalShipMath.isProjectileImminentThreat(
+                shipX = 0f,
+                shipY = 0f,
+                collisionRadius = 100f,
+                projX = 400f,
+                projY = 40f,
+                velX = -800f,
+                velY = 0f,
+                maxTtcSeconds = 0.65f,
+            ),
+        )
+        assertFalse(
+            CrystalShipMath.isProjectileImminentThreat(
+                shipX = 0f,
+                shipY = 0f,
+                collisionRadius = 100f,
+                projX = 400f,
+                projY = 40f,
+                velX = 800f,
+                velY = 0f,
+                maxTtcSeconds = 0.65f,
+            ),
+        )
+        assertFalse(
+            CrystalShipMath.isProjectileImminentThreat(
+                shipX = 0f,
+                shipY = 0f,
+                collisionRadius = 100f,
+                projX = 400f,
+                projY = 260f,
+                velX = -800f,
+                velY = 0f,
+                maxTtcSeconds = 0.65f,
+            ),
+        )
+        assertFalse(
+            CrystalShipMath.isProjectileImminentThreat(
+                shipX = 0f,
+                shipY = 0f,
+                collisionRadius = 100f,
+                projX = 1200f,
+                projY = 0f,
+                velX = -500f,
+                velY = 0f,
+                maxTtcSeconds = 0.65f,
+            ),
+        )
+    }
+
+    @Test
+    fun `shouldTriggerLatticePhase respects damage and plating drop thresholds and blocks when overloaded`() {
+        assertTrue(
+            CrystalShipMath.shouldTriggerLatticePhase(
+                imminentSingleMaxDamage = 500f,
+                imminentTotalDamage = 500f,
+                recentPlatingDropRatio = 0f,
+                currentPlatingRatio = 1f,
+                isOverloadedOrVenting = false,
+            ),
+        )
+        assertTrue(
+            CrystalShipMath.shouldTriggerLatticePhase(
+                imminentSingleMaxDamage = 200f,
+                imminentTotalDamage = 800f,
+                recentPlatingDropRatio = 0f,
+                currentPlatingRatio = 1f,
+                isOverloadedOrVenting = false,
+            ),
+        )
+        assertTrue(
+            CrystalShipMath.shouldTriggerLatticePhase(
+                imminentSingleMaxDamage = 0f,
+                imminentTotalDamage = 0f,
+                recentPlatingDropRatio = 0.20f,
+                currentPlatingRatio = 0.70f,
+                isOverloadedOrVenting = false,
+            ),
+        )
+        assertTrue(
+            CrystalShipMath.shouldTriggerLatticePhase(
+                imminentSingleMaxDamage = 0f,
+                imminentTotalDamage = 0f,
+                recentPlatingDropRatio = 0.08f,
+                currentPlatingRatio = 0.15f,
+                isOverloadedOrVenting = false,
+            ),
+        )
+        assertFalse(
+            CrystalShipMath.shouldTriggerLatticePhase(
+                imminentSingleMaxDamage = 900f,
+                imminentTotalDamage = 1500f,
+                recentPlatingDropRatio = 0.50f,
+                currentPlatingRatio = 0.10f,
+                isOverloadedOrVenting = true,
+            ),
+        )
+        assertFalse(
+            CrystalShipMath.shouldTriggerLatticePhase(
+                imminentSingleMaxDamage = Float.NaN,
+                imminentTotalDamage = Float.POSITIVE_INFINITY,
+                recentPlatingDropRatio = Float.NaN,
+                currentPlatingRatio = Float.NaN,
+                isOverloadedOrVenting = false,
+            ),
+        )
+    }
+
+    @Test
+    fun `selectReflectionDirection prioritizes valid-hemisphere ships over fighters and never pierces self`() {
+        val normal = CrystalShipMath.computeOutwardNormal(
+            shipX = 0f,
+            shipY = 0f,
+            hitX = 100f,
+            hitY = 0f,
+            segAx = 100f,
+            segAy = -50f,
+            segBx = 100f,
+            segBy = 50f,
+        )
+        assertEquals(1f, normal.x, 1e-4f)
+        assertEquals(0f, normal.y, 1e-4f)
+
+        // 索引 0：背面敌舰（必须排除，避免穿自身）；索引 1：更近的正面战机；索引 2：稍远的正面敌舰（应优先选中）
+        val candidates = listOf(
+            ReflectionCandidate(x = -300f, y = 0f, isFighter = false, obstructedBySelf = false),
+            ReflectionCandidate(x = 260f, y = 40f, isFighter = true, obstructedBySelf = false),
+            ReflectionCandidate(x = 500f, y = -80f, isFighter = false, obstructedBySelf = false),
+            ReflectionCandidate(x = 220f, y = 0f, isFighter = false, obstructedBySelf = true),
+        )
+        val picked = CrystalShipMath.selectReflectionDirection(
+            hitX = 108f,
+            hitY = 0f,
+            outwardNormalX = normal.x,
+            outwardNormalY = normal.y,
+            inVelX = -600f,
+            inVelY = 200f,
+            candidates = candidates,
+        )
+        assertEquals(2, picked.targetIndex)
+        assertTrue(CrystalShipMath.isValidReflectionDirection(normal.x, normal.y, picked.dirX, picked.dirY))
+
+        // 仅存在背面目标时，应回退为外向物理镜面反射，保证绝不穿入舰体
+        val fallback = CrystalShipMath.selectReflectionDirection(
+            hitX = 108f,
+            hitY = 0f,
+            outwardNormalX = normal.x,
+            outwardNormalY = normal.y,
+            inVelX = -600f,
+            inVelY = 300f,
+            candidates = listOf(ReflectionCandidate(x = -400f, y = 10f, isFighter = false)),
+        )
+        assertEquals(-1, fallback.targetIndex)
+        assertTrue(fallback.dirX >= CrystalShipMath.REFLECTION_MIRROR_MIN_OUTWARD_DOT - 1e-4f)
+        assertTrue(fallback.dirY > 0f)
+    }
+
+    @Test
+    fun `computePrismPortalPositions keeps fixed distance from ship and non-overlapping angles`() {
+        val shipX = 120f
+        val shipY = -80f
+        val targetX = 820f
+        val targetY = 120f
+        val portals = CrystalShipMath.computePrismPortalPositions(
+            shipX = shipX,
+            shipY = shipY,
+            shipRadius = 118f,
+            targetX = targetX,
+            targetY = targetY,
+            targetRadius = 110f,
+            count = 3,
+            jitterSamples = floatArrayOf(0.25f, -0.35f, 0.50f),
+        )
+        assertEquals(3, portals.size)
+        val expectedRadius = kotlin.math.hypot((targetX - shipX).toDouble(), (targetY - shipY).toDouble()).toFloat()
+        for (p in portals) {
+            val d = kotlin.math.hypot((p.x - shipX).toDouble(), (p.y - shipY).toDouble()).toFloat()
+            assertEquals(expectedRadius, d, 0.5f)
+        }
+        for (i in portals.indices) {
+            for (j in i + 1 until portals.size) {
+                val sep = kotlin.math.hypot(
+                    (portals[i].x - portals[j].x).toDouble(),
+                    (portals[i].y - portals[j].y).toDouble(),
+                ).toFloat()
+                assertTrue(sep > 100f, "Portals $i and $j overlapped: sep=$sep")
+            }
+        }
+
+        // 远距小目标 + 极值抖动也必须保持固定半径且任意两门不重合
+        val farPortals = CrystalShipMath.computePrismPortalPositions(
+            shipX = 0f,
+            shipY = 0f,
+            shipRadius = 118f,
+            targetX = 1600f,
+            targetY = 0f,
+            targetRadius = 40f,
+            count = 3,
+            jitterSamples = floatArrayOf(1f, 1f, 0f),
+        )
+        assertEquals(3, farPortals.size)
+        for (p in farPortals) {
+            assertEquals(1600f, kotlin.math.hypot(p.x.toDouble(), p.y.toDouble()).toFloat(), 0.5f)
+        }
+        for (i in farPortals.indices) {
+            for (j in i + 1 until farPortals.size) {
+                val sep = kotlin.math.hypot(
+                    (farPortals[i].x - farPortals[j].x).toDouble(),
+                    (farPortals[i].y - farPortals[j].y).toDouble(),
+                ).toFloat()
+                assertTrue(sep > 100f, "Far portals $i and $j overlapped: sep=$sep")
+            }
+        }
+        assertEquals(0f, CrystalShipMath.prismReplicaDamage(Float.NaN, 0.50f), 1e-4f)
+        assertEquals(0f, CrystalShipMath.prismReplicaFlux(300f, Float.POSITIVE_INFINITY), 1e-4f)
+    }
+
+    @Test
+    fun `effectiveStatExcludingMult and resolvePureEmpPlatingInput prevent probe amplification explosions`() {
+        val stat = MutableStat(1f)
+        stat.modifyMult("hex_flux_network", 0.50f)
+        stat.modifyMult(CrystalShipIds.MOD_PLATING_EMP_GUARD, 1e-5f)
+
+        val realBeforeDebuff = CrystalShipMath.effectiveStatExcludingMult(stat, CrystalShipIds.MOD_PLATING_EMP_GUARD)
+        assertEquals(0.50f, realBeforeDebuff, 1e-5f)
+
+        // 模拟重型离子脉冲 17 层削抗（+1.36）按真实抗性 0.50 -> 1.86 施加 3.72x
+        val shift = 1.36f
+        stat.modifyMult("heavy_ion_pulse", (realBeforeDebuff + shift) / realBeforeDebuff)
+        val realAfterDebuff = CrystalShipMath.effectiveStatExcludingMult(stat, CrystalShipIds.MOD_PLATING_EMP_GUARD)
+        assertEquals(1.86f, realAfterDebuff, 1e-4f)
+
+        // 500 点基础 EMP 电弧经引擎乘以 stat.modifiedValue(= 1.86e-5) 后还原，应精确得到 500 * 1.86 = 930
+        val appliedEmp = 500f * stat.modifiedValue
+        val effectiveEmp = CrystalShipMath.resolvePureEmpPlatingInput(
+            appliedEmp = appliedEmp,
+            totalEmpMult = stat.modifiedValue,
+            realEmpMultWithoutProbe = realAfterDebuff,
+        )
+        assertEquals(930f, effectiveEmp, 0.5f)
+
+        // 模拟第三方模组将探针冲破并注入 272001x 毒化乘数时，500 点电弧绝不会放大成数千万，而是安全钳位至 500 * MAX_PURE_EMP_EFFECTIVE_MULT
+        val poisonedStat = MutableStat(1f)
+        poisonedStat.modifyMult("hex_flux_network", 0.50f)
+        poisonedStat.modifyMult(CrystalShipIds.MOD_PLATING_EMP_GUARD, 1e-5f)
+        poisonedStat.modifyMult("third_party_poison", 272_001f)
+        val poisonedApplied = 500f * poisonedStat.modifiedValue
+        val poisonedReal = CrystalShipMath.effectiveStatExcludingMult(poisonedStat, CrystalShipIds.MOD_PLATING_EMP_GUARD)
+        val clampedEmp = CrystalShipMath.resolvePureEmpPlatingInput(
+            appliedEmp = poisonedApplied,
+            totalEmpMult = poisonedStat.modifiedValue,
+            realEmpMultWithoutProbe = poisonedReal,
+        )
+        assertEquals(500f * CrystalShipMath.MAX_PURE_EMP_EFFECTIVE_MULT, clampedEmp, 1f)
     }
 }

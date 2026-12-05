@@ -6,6 +6,8 @@ import cn.kasuminova.astd.api.buff.StackDecayMode
 import cn.kasuminova.astd.api.buff.StackableBuff
 import cn.kasuminova.astd.api.buff.getBuff
 import cn.kasuminova.astd.api.combat.CombatFeedback
+import cn.kasuminova.astd.combat.hullmods.crystal.CrystalShipIds
+import cn.kasuminova.astd.combat.hullmods.crystal.CrystalShipMath
 import cn.kasuminova.astd.impl.combat.CombatFeedbackImpl
 import cn.kasuminova.astd.internal.i18n.I18n
 import com.fs.starfarer.api.combat.CombatEngineAPI
@@ -63,7 +65,7 @@ class HeavyIonPulseEmpResistStacks(
 
         val stat = ship.mutableStats.empDamageTakenMult
         stat.unmodifyMult(BUFF_ID)
-        val current = stat.modifiedValue
+        val current = CrystalShipMath.effectiveStatExcludingMult(stat, CrystalShipIds.MOD_PLATING_EMP_GUARD)
         if (current > 0f) {
             val shifted = current + empShift
             stat.modifyMult(BUFF_ID, shifted / current)
