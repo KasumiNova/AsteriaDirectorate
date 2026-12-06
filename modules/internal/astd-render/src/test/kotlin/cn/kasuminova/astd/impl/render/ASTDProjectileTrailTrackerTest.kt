@@ -55,4 +55,24 @@ class ASTDProjectileTrailTrackerTest {
         assertEquals(1f, resolveTrailNodeAlpha(isFading = true, brightness = 1.5f), 1e-4f)
         assertEquals(0f, resolveTrailNodeAlpha(isFading = true, brightness = Float.NaN), 1e-4f)
     }
+
+    @Test
+    fun `淡出排空期仅在 idleReset 置 NaN 或超时后触发立即销毁`() {
+        assertEquals(
+            TrailDrainAction.PAUSE_AND_WAIT_IDLE_RESET,
+            resolveTrailDrainAction(previousRecordX = 128f, drainElapsedSeconds = 0.05f, maxDrainWaitSeconds = 12f),
+        )
+        assertEquals(
+            TrailDrainAction.PAUSE_AND_WAIT_IDLE_RESET,
+            resolveTrailDrainAction(previousRecordX = 0f, drainElapsedSeconds = 11.99f, maxDrainWaitSeconds = 12f),
+        )
+        assertEquals(
+            TrailDrainAction.DESTROY_IMMEDIATE,
+            resolveTrailDrainAction(previousRecordX = Float.NaN, drainElapsedSeconds = 0.5f, maxDrainWaitSeconds = 12f),
+        )
+        assertEquals(
+            TrailDrainAction.DESTROY_IMMEDIATE,
+            resolveTrailDrainAction(previousRecordX = 128f, drainElapsedSeconds = 12f, maxDrainWaitSeconds = 12f),
+        )
+    }
 }

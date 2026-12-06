@@ -26,8 +26,9 @@ object StaticTrailDataFactory {
     /** 逐实例缩放量化步长。0.5~2.5 落到 41 档，档数与池数量有界。 */
     internal const val SCALE_BUCKET_STEP = 0.05f
 
-    private const val INIT_CAPACITY: Short = 256
-    private const val SCALED_INIT_CAPACITY: Short = 32
+    // 预留充足初始容量以降低 BoxUtil 1.6.3 战斗中触发池扩容引发跨 GL 上下文竞态的概率。
+    private const val INIT_CAPACITY: Short = 512
+    private const val SCALED_INIT_CAPACITY: Short = 128
     private const val LENGTH_BUCKET_SU = 25f
     private const val SPEED_BUCKET_SU = 25f
 
