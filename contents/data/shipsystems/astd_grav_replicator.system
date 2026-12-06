@@ -4,5 +4,5 @@
     "aiType": "CUSTOM",
     "aiScript": "cn.kasuminova.astd.combat.shipsystems.GravReplicatorSystemAI",
     "statsScript": "cn.kasuminova.astd.combat.shipsystems.GravReplicatorSystemStats",
-    "useSound": "system_entropy"
+    "loopSound": "astd_grav_replicator_loop"
 }

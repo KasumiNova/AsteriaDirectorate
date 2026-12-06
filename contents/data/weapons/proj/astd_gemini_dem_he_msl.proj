@@ -31,7 +31,7 @@
     "explosionColor": [255, 60, 70, 180],
     "explosionRadius": 50,
     "armingTime": 0.3,
-    "flameoutTime": 0.5,
+    "flameoutTime": 2,
     "noEngineGlowTime": 0,
     "fadeTime": 0.25,
     "engineSpec": {

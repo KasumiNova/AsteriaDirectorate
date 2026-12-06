@@ -1,0 +1,11 @@
+{
+    "id": "astd_crystal_supercooling_suppression",
+    "type": "STAT_MOD",
+    "aiType": "CUSTOM",
+    "aiScript": "cn.kasuminova.astd.combat.shipsystems.crystal.CrystalSupercoolingSuppressionAI",
+    "statsScript": "cn.kasuminova.astd.combat.shipsystems.crystal.CrystalSupercoolingSuppressionStats",
+    "useSound": "system_high_energy_focus_activate",
+    "loopSound": "system_high_energy_focus_loop",
+    "deactivateSound": "system_high_energy_focus_deactivate",
+    "canUseWhileRightClickSystemOn": true
+}

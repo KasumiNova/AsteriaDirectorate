@@ -1,0 +1,11 @@
+{
+    "id": "astd_crystal_negentropy_gaze",
+    "type": "STAT_MOD",
+    "aiType": "CUSTOM",
+    "aiScript": "cn.kasuminova.astd.combat.shipsystems.crystal.CrystalNegentropyGazeAI",
+    "statsScript": "cn.kasuminova.astd.combat.shipsystems.crystal.CrystalNegentropyGazeStats",
+    "useSound": "system_temporalshell",
+    "loopSound": "system_temporalshell_loop",
+    "deactivateSound": "system_temporalshell_off",
+    "canUseWhileRightClickSystemOn": true
+}

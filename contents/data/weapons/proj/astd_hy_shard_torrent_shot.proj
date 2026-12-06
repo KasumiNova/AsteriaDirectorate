@@ -1,0 +1,18 @@
+{
+    "id": "astd_hy_shard_torrent_shot",
+    "specClass": "projectile",
+    "spawnType": "BALLISTIC",
+    "onFireEffect": "cn.kasuminova.astd.combat.effect.crystal.CrystalShardTorrentOnFireEffect",
+    "onHitEffect": "cn.kasuminova.astd.combat.effect.crystal.CrystalShardTorrentOnHitEffect",
+    "collisionClass": "PROJECTILE_FF",
+    "collisionClassByFighter": "PROJECTILE_FIGHTER",
+    "length": 36,
+    "width": 9,
+    "fadeTime": 0.25,
+    "fringeColor": [115, 228, 255, 0],
+    "coreColor": [230, 248, 255, 0],
+    "textureScrollSpeed": 0,
+    "pixelsPerTexel": 1,
+    "hitGlowRadius": 20,
+    "bulletSprite": "graphics/textures/BUtil_NONE.png"
+}

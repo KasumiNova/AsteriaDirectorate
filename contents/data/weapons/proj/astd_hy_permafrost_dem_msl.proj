@@ -1,0 +1,68 @@
+{
+    "id": "astd_hy_permafrost_dem_msl",
+    "specClass": "missile",
+    "missileType": "MISSILE",
+    "behaviorSpec": {
+        "behavior": "CUSTOM",
+        "minDelayBeforeTriggering": 0.5,
+        "triggerDistance": [580, 640],
+        "preferredMinFireDistance": [540, 620],
+        "turnRateBoost": 120,
+        "targetingTime": 0.55,
+        "firingTime": 1,
+        "targetingLaserId": "astd_hy_permafrost_dem_targeting",
+        "targetingLaserFireOffset": [10, 0],
+        "targetingLaserSweepAngles": [0, 0],
+        "payloadWeaponId": "astd_hy_permafrost_dem_payload",
+        "targetingLaserRange": 820,
+        "targetingLaserArc": 10,
+        "bombPumped": true,
+        "fadeOutEngineWhenFiring": false,
+        "destroyMissleWhenDoneFiring": true,
+        "snapFacingToTargetIfCloseEnough": false
+    },
+    "onFireEffect": "cn.kasuminova.astd.combat.effect.crystal.CrystalPermafrostDemOnFireEffect",
+    "sprite": "graphics/missiles/astd_hy_permafrost_dem_msl.png",
+    "glowSprite": "graphics/missiles/astd_hy_permafrost_dem_msl_glow.png",
+    "glowColor": [255, 255, 255, 255],
+    "size": [16, 30],
+    "center": [8, 15],
+    "collisionRadius": 9,
+    "collisionClass": "MISSILE_NO_FF",
+    "explosionColor": [115, 228, 255, 190],
+    "explosionRadius": 60,
+    "armingTime": 0.3,
+    "flameoutTime": 1.5,
+    "noEngineGlowTime": 0,
+    "fadeTime": 0.25,
+    "engineSpec": {
+        "turnAcc": 180,
+        "turnRate": 65,
+        "acc": 420,
+        "dec": 120
+    },
+    "engineSlots": [
+        {
+            "id": "ES1",
+            "loc": [-14, 0],
+            "style": "CUSTOM",
+            "styleSpec": {
+                "mode": "QUAD_STRIP",
+                "engineColor": [115, 228, 255, 255],
+                "glowSizeMult": 2.4,
+                "contrailDuration": 0.9,
+                "contrailWidthMult": 1,
+                "contrailWidthAddedFractionAtEnd": 2.2,
+                "contrailMinSeg": 5,
+                "contrailMaxSpeedMult": 0.5,
+                "contrailAngularVelocityMult": 0.5,
+                "contrailSpawnDistMult": 1,
+                "contrailColor": [115, 228, 255, 85],
+                "type": "GLOW"
+            },
+            "width": 8,
+            "length": 38,
+            "angle": 180
+        }
+    ]
+}

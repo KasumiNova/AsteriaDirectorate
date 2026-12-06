@@ -1,0 +1,18 @@
+{
+    "id": "astd_hy_negentropy_blast_shot",
+    "specClass": "projectile",
+    "spawnType": "BALLISTIC",
+    "onFireEffect": "cn.kasuminova.astd.combat.effect.crystal.CrystalNegentropyBlastOnFireEffect",
+    "onHitEffect": "cn.kasuminova.astd.combat.effect.crystal.CrystalNegentropyBlastOnHitEffect",
+    "collisionClass": "PROJECTILE_FF",
+    "collisionClassByFighter": "PROJECTILE_FIGHTER",
+    "length": 68,
+    "width": 22,
+    "fadeTime": 0.25,
+    "fringeColor": [155, 115, 255, 0],
+    "coreColor": [190, 235, 255, 0],
+    "textureScrollSpeed": 0,
+    "pixelsPerTexel": 1,
+    "hitGlowRadius": 45,
+    "bulletSprite": "graphics/textures/BUtil_NONE.png"
+}

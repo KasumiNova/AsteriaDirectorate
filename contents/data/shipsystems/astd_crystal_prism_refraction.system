@@ -1,0 +1,11 @@
+{
+    "id": "astd_crystal_prism_refraction",
+    "type": "STAT_MOD",
+    "aiType": "CUSTOM",
+    "aiScript": "cn.kasuminova.astd.combat.shipsystems.crystal.CrystalPrismRefractionAI",
+    "statsScript": "cn.kasuminova.astd.combat.shipsystems.crystal.CrystalPrismRefractionStats",
+    "useSound": "system_entropy",
+    "loopSound": "system_high_energy_focus_loop",
+    "deactivateSound": "system_high_energy_focus_deactivate",
+    "canUseWhileRightClickSystemOn": true
+}

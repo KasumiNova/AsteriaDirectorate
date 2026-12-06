@@ -1,0 +1,12 @@
+{
+    "id": "astd_crystal_lattice_shift",
+    "type": "STAT_MOD",
+    "aiType": "CUSTOM",
+    "aiScript": "cn.kasuminova.astd.combat.shipsystems.crystal.CrystalLatticeShiftAI",
+    "statsScript": "cn.kasuminova.astd.combat.shipsystems.crystal.CrystalLatticeShiftStats",
+    "useSound": "system_entropy",
+    "deactivateSound": "system_damper_off",
+    "runScriptWhilePaused": true,
+    "runScriptWhileIdle": true,
+    "canNotCauseOverload": true
+}

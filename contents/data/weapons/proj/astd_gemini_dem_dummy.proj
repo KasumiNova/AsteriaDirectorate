@@ -10,7 +10,7 @@
     "collisionClass": "MISSILE_NO_FF",
     "explosionColor": [0, 0, 0, 0],
     "explosionRadius": 0,
-    "flameoutTime": 0.5,
+    "flameoutTime": 2,
     "noEngineGlowTime": 999,
     "fadeTime": 0.25,
     "engineSpec": {

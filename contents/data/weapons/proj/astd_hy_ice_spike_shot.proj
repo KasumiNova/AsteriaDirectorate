@@ -1,0 +1,18 @@
+{
+    "id": "astd_hy_ice_spike_shot",
+    "specClass": "projectile",
+    "spawnType": "BALLISTIC",
+    "onFireEffect": "cn.kasuminova.astd.combat.effect.generic.ProjectileSpecOnFireDispatcher",
+    "onHitEffect": "cn.kasuminova.astd.combat.effect.crystal.CrystalIceSpikeOnHitEffect",
+    "collisionClass": "PROJECTILE_FF",
+    "collisionClassByFighter": "PROJECTILE_FIGHTER",
+    "length": 46,
+    "width": 11,
+    "fadeTime": 0.25,
+    "fringeColor": [155, 115, 255, 0],
+    "coreColor": [190, 235, 255, 0],
+    "textureScrollSpeed": 0,
+    "pixelsPerTexel": 1,
+    "hitGlowRadius": 24,
+    "bulletSprite": "graphics/textures/BUtil_NONE.png"
+}
