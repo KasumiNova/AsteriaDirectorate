@@ -10,7 +10,6 @@ import com.fs.starfarer.api.combat.BaseHullMod
 import com.fs.starfarer.api.combat.MutableShipStatsAPI
 import com.fs.starfarer.api.combat.ShipAPI
 import com.fs.starfarer.api.ui.TooltipMakerAPI
-import com.fs.starfarer.api.util.Misc
 import java.awt.Color
 
 class ASTDDualModeSwitcherHullMod : BaseHullMod() {
@@ -55,7 +54,6 @@ class ASTDDualModeSwitcherHullMod : BaseHullMod() {
         isForModSpec: Boolean,
     ) {
         val config = ASTDDualModeRegistry.configForShip(ship)
-        val blockReason = resolveSwitchBlockReason(ship)
 
         tooltip.hullmodCard(width, THEME, spec?.displayName) {
             spacer(2f)
@@ -69,9 +67,6 @@ class ASTDDualModeSwitcherHullMod : BaseHullMod() {
                 spacer(4f)
                 para("ui.hullmod.dual_mode_switcher.current", 2f, v("mode", currentModeName))
                 para("ui.hullmod.dual_mode_switcher.hint", 2f, v("target", targetModeName))
-                if (blockReason != null) {
-                    para(blockReason.i18nKey, Misc.getNegativeHighlightColor(), 4f)
-                }
             }
         }
     }
@@ -85,16 +80,7 @@ class ASTDDualModeSwitcherHullMod : BaseHullMod() {
     }
 
     private fun isAutomatedMode(ship: ShipAPI?, config: ASTDDualModeConfig): Boolean {
-        val variant = try {
-            ship?.variant
-        } catch (_: Throwable) {
-            null
-        } ?: return false
-        val permaMods = try {
-            variant.permaMods
-        } catch (_: Throwable) {
-            null
-        } ?: return false
+        val permaMods = ship?.variant?.permaMods ?: return false
         if (permaMods.contains(config.automatedModeId)) return true
         if (permaMods.contains(config.crewedModeId)) return false
         return false
