@@ -1,12 +1,17 @@
 package cn.kasuminova.astd.combat.hullmods.base
 
 import cn.kasuminova.astd.impl.combat.DualModeSettingsImpl
+import com.fs.starfarer.api.campaign.CampaignFleetAPI
+import com.fs.starfarer.api.campaign.CargoAPI
+import com.fs.starfarer.api.campaign.FleetDataAPI
+import com.fs.starfarer.api.campaign.rules.MemoryAPI
 import com.fs.starfarer.api.characters.PersonAPI
 import com.fs.starfarer.api.combat.MutableShipStatsAPI
 import com.fs.starfarer.api.combat.ShipAPI
 import com.fs.starfarer.api.combat.ShipHullSpecAPI
 import com.fs.starfarer.api.combat.ShipVariantAPI
 import com.fs.starfarer.api.fleet.FleetMemberAPI
+import org.mockito.ArgumentMatchers.anyBoolean
 import org.mockito.ArgumentMatchers.anyFloat
 import org.mockito.ArgumentMatchers.anyString
 import org.mockito.ArgumentMatchers.nullable
@@ -303,6 +308,242 @@ class ASTDGenericDualModeTest {
         variant.syncDualModeAutoPenaltyTag(GENERIC_DUAL_MODE_CONFIG)
         variant.syncDualModeAutoPenaltyTag(GENERIC_DUAL_MODE_CONFIG)
         assertTrue(variant.hasTag(NO_AUTO_PENALTY_TAG), "选项重新开启后应在 stats 刷新收敛回有标签")
+    }
+
+    @Test
+    fun `switching player flagship to automated transfers player to fallback crewed ship`() {
+        val config = GENERIC_DUAL_MODE_CONFIG
+        val player = fakePerson(isPlayer = true)
+        val officer = fakePerson()
+        val harness = PlayerFleetHarness()
+        val flagship = harness.addDualModeShip("ship_flagship", config.crewedModeId, captain = player, flagship = true)
+        val occupiedCrewed = harness.addPlainShip("ship_occupied", captain = officer)
+        val emptyCrewed = harness.addPlainShip("ship_empty", captain = null)
+
+        assertNull(resolveDualModeSwitchBlockReason(flagship.member, targetAutomated = true))
+        ASTDDualModeMirror.record(flagship.member, config.automatedModeId)
+        ASTDDualModeMirror.drain()
+
+        assertTrue(flagship.variant.hasASTDDualModeAutomated(config), "存在可移交旗舰时应允许切换为无人模式")
+        assertFalse(flagship.isFlagship, "切为无人模式后原舰必须解除旗舰标记")
+        assertTrue(flagship.member.captain.isDefault, "切为无人模式后玩家舰长必须从原舰移除")
+        assertSame(emptyCrewed.member, harness.flagship, "应优先将旗舰移交给无军官的载人舰船")
+        assertTrue(emptyCrewed.isFlagship, "接替舰应成为新旗舰")
+        assertSame(player, emptyCrewed.member.captain, "玩家舰长应移交至接替舰")
+        assertSame(officer, occupiedCrewed.member.captain, "未选中的有人舰原军官不应受影响")
+    }
+
+    @Test
+    fun `switching player flagship falls back to occupied removable officer ship when no empty crewed ship exists`() {
+        val config = GENERIC_DUAL_MODE_CONFIG
+        val player = fakePerson(isPlayer = true)
+        val officer = fakePerson()
+        val harness = PlayerFleetHarness()
+        val flagship = harness.addDualModeShip("ship_flagship", config.crewedModeId, captain = player, flagship = true)
+        val occupiedCrewed = harness.addPlainShip("ship_occupied", captain = officer)
+
+        ASTDDualModeMirror.record(flagship.member, config.automatedModeId)
+        ASTDDualModeMirror.drain()
+
+        assertTrue(flagship.variant.hasASTDDualModeAutomated(config))
+        assertFalse(flagship.isFlagship)
+        assertTrue(flagship.member.captain.isDefault)
+        assertSame(occupiedCrewed.member, harness.flagship)
+        assertSame(player, occupiedCrewed.member.captain)
+    }
+
+    @Test
+    fun `sole player flagship is blocked from switching to automated across all entry points`() {
+        val config = GENERIC_DUAL_MODE_CONFIG
+        val player = fakePerson(isPlayer = true)
+        val harness = PlayerFleetHarness()
+        val soleShip = harness.addDualModeShip("ship_sole", config.crewedModeId, captain = player, flagship = true)
+        // 其余自动船与封存船均不得作为玩家接替旗舰。
+        harness.addDualModeShip("ship_auto_other", config.automatedModeId, captain = null)
+        harness.addPlainShip("ship_mothballed", captain = null, mothballed = true)
+
+        assertEquals(
+            DualModeSwitchBlockReason.NO_FALLBACK_FLAGSHIP_FOR_PLAYER,
+            resolveDualModeSwitchBlockReason(soleShip.member, targetAutomated = true),
+        )
+
+        // 改装界面船插移除拦截。
+        val refitShip = mock(ShipAPI::class.java)
+        `when`(refitShip.variant).thenReturn(soleShip.variant)
+        `when`(refitShip.hullSpec).thenReturn(soleShip.variant.hullSpec)
+        `when`(refitShip.fleetMember).thenReturn(soleShip.member)
+        assertFalse(
+            ASTDDualModeSwitcherHullMod().canBeAddedOrRemovedNow(refitShip, null, null),
+            "唯一玩家旗舰应禁止拆下模式切换器",
+        )
+
+        // 拆即切钩子拦截。
+        soleShip.variant.removeMod(config.switcherId)
+        val stats = statsOf(soleShip.variant)
+        `when`(stats.fleetMember).thenReturn(soleShip.member)
+        ASTDCrewedModeHullMod().applyEffectsBeforeShipCreation(ShipAPI.HullSize.CRUISER, stats, config.crewedModeId)
+        assertFalse(soleShip.variant.hasASTDDualModeAutomated(config), "唯一玩家旗舰不得被翻转为无人模式")
+        assertTrue(soleShip.variant.hasHullMod(config.switcherId), "阻止切换后切换器应保留在场")
+        assertFalse(ASTDDualModeMirror.isPending(soleShip.member), "被阻止时不得登记镜像")
+
+        // 异步镜像回写拦截。
+        ASTDDualModeMirror.record(soleShip.member, config.automatedModeId)
+        ASTDDualModeMirror.drain()
+        assertFalse(soleShip.variant.hasASTDDualModeAutomated(config))
+        assertTrue(soleShip.isFlagship)
+        assertSame(player, soleShip.member.captain)
+    }
+
+    @Test
+    fun `integrated unremovable ai core blocks switching to crewed until core is removed`() {
+        val config = GENERIC_DUAL_MODE_CONFIG
+        val integratedCore = fakePerson(aiCoreId = "alpha_core", unremovable = true)
+        val harness = PlayerFleetHarness()
+        val autoShip = harness.addDualModeShip("ship_auto", config.automatedModeId, captain = integratedCore)
+
+        assertEquals(
+            DualModeSwitchBlockReason.INTEGRATED_AI_CORE_LOCKED,
+            resolveDualModeSwitchBlockReason(autoShip.member, targetAutomated = false),
+        )
+
+        val refitShip = mock(ShipAPI::class.java)
+        `when`(refitShip.variant).thenReturn(autoShip.variant)
+        `when`(refitShip.hullSpec).thenReturn(autoShip.variant.hullSpec)
+        `when`(refitShip.fleetMember).thenReturn(autoShip.member)
+        assertFalse(
+            ASTDDualModeSwitcherHullMod().canBeAddedOrRemovedNow(refitShip, null, null),
+            "完全集成 AI 核心的无人舰应禁止拆下模式切换器",
+        )
+
+        // 拆即切钩子与镜像回写均不得切换或卸下核心。
+        autoShip.variant.removeMod(config.switcherId)
+        val stats = statsOf(autoShip.variant)
+        `when`(stats.fleetMember).thenReturn(autoShip.member)
+        ASTDAutomatedModeHullMod().applyEffectsBeforeShipCreation(ShipAPI.HullSize.CRUISER, stats, config.automatedModeId)
+        assertTrue(autoShip.variant.hasASTDDualModeAutomated(config), "完全集成核心未卸下时不得切回载人模式")
+        assertTrue(autoShip.variant.hasHullMod(config.switcherId))
+
+        ASTDDualModeMirror.record(autoShip.member, config.crewedModeId)
+        ASTDDualModeMirror.drain()
+        assertTrue(autoShip.variant.hasASTDDualModeAutomated(config))
+        assertSame(integratedCore, autoShip.member.captain, "完全集成 AI 核心不得被卸下")
+        assertTrue(harness.cargo.isEmpty(), "完全集成 AI 核心不得被退回货舱")
+
+        // 外部手段卸下该核心后，恢复允许切回载人模式。
+        autoShip.member.captain = null
+        assertNull(resolveDualModeSwitchBlockReason(autoShip.member, targetAutomated = false))
+        assertTrue(ASTDDualModeSwitcherHullMod().canBeAddedOrRemovedNow(refitShip, null, null))
+        ASTDDualModeMirror.record(autoShip.member, config.crewedModeId)
+        ASTDDualModeMirror.drain()
+        assertFalse(autoShip.variant.hasASTDDualModeAutomated(config), "卸下完全集成核心后应恢复允许切回载人模式")
+    }
+}
+
+private fun fakePerson(
+    isDefault: Boolean = false,
+    isPlayer: Boolean = false,
+    aiCoreId: String? = null,
+    unremovable: Boolean = false,
+): PersonAPI {
+    val person = mock(PersonAPI::class.java)
+    val memory = mock(MemoryAPI::class.java)
+    `when`(memory.`is`("\$captain_unremovable", true)).thenReturn(unremovable)
+    `when`(person.memoryWithoutUpdate).thenReturn(memory)
+    `when`(person.isDefault).thenReturn(isDefault)
+    `when`(person.isPlayer).thenReturn(isPlayer)
+    `when`(person.aiCoreId).thenReturn(aiCoreId)
+    return person
+}
+
+private class FakeFleetShip(
+    val id: String,
+    val member: FleetMemberAPI,
+    val variant: FakeGenericVariant,
+    initialCaptain: PersonAPI?,
+    initialFlagship: Boolean,
+) {
+    val defaultCaptain: PersonAPI = fakePerson(isDefault = true)
+    var captain: PersonAPI = initialCaptain ?: defaultCaptain
+    var isFlagship: Boolean = initialFlagship
+}
+
+private class PlayerFleetHarness {
+    val fleet: CampaignFleetAPI = mock(CampaignFleetAPI::class.java)
+    val fleetData: FleetDataAPI = mock(FleetDataAPI::class.java)
+    val cargoApi: CargoAPI = mock(CargoAPI::class.java)
+    val cargo = mutableMapOf<String, Float>()
+    val ships = mutableListOf<FakeFleetShip>()
+    var flagship: FleetMemberAPI? = null
+
+    init {
+        `when`(fleet.isPlayerFleet).thenReturn(true)
+        `when`(fleet.fleetData).thenReturn(fleetData)
+        `when`(fleet.cargo).thenReturn(cargoApi)
+        `when`(fleetData.fleet).thenReturn(fleet)
+        `when`(fleetData.membersListCopy).thenAnswer { ships.map { it.member } }
+        doAnswer { inv ->
+            val target = inv.getArgument<FleetMemberAPI?>(0)
+            flagship = target
+            ships.forEach { it.isFlagship = (it.member === target) }
+            null
+        }.`when`(fleetData).setFlagship(nullable(FleetMemberAPI::class.java))
+        doAnswer {
+            cargo.merge(it.getArgument(0), it.getArgument(1), Float::plus)
+            null
+        }.`when`(cargoApi).addCommodity(anyString(), anyFloat())
+    }
+
+    fun addDualModeShip(
+        id: String,
+        modeId: String,
+        captain: PersonAPI? = null,
+        flagship: Boolean = false,
+    ): FakeFleetShip {
+        val variant = FakeGenericVariant(astdHullSpec("astd_test_$id"))
+        variant.addMod(GENERIC_DUAL_MODE_CONFIG.switcherId)
+        variant.activateDualMode(GENERIC_DUAL_MODE_CONFIG, modeId)
+        return registerShip(id, variant, captain, flagship, mothballed = false)
+    }
+
+    fun addPlainShip(
+        id: String,
+        captain: PersonAPI? = null,
+        flagship: Boolean = false,
+        mothballed: Boolean = false,
+    ): FakeFleetShip {
+        val variant = FakeGenericVariant(astdHullSpec("wolf_$id"))
+        return registerShip(id, variant, captain, flagship, mothballed)
+    }
+
+    private fun registerShip(
+        id: String,
+        variant: FakeGenericVariant,
+        captain: PersonAPI?,
+        isFlagship: Boolean,
+        mothballed: Boolean,
+    ): FakeFleetShip {
+        val member = mock(FleetMemberAPI::class.java)
+        val ship = FakeFleetShip(id, member, variant, captain, isFlagship)
+        `when`(member.id).thenReturn(id)
+        `when`(member.variant).thenReturn(variant)
+        `when`(member.fleetData).thenReturn(fleetData)
+        `when`(member.isFighterWing).thenReturn(false)
+        `when`(member.isMothballed).thenReturn(mothballed)
+        `when`(member.captain).thenAnswer { ship.captain }
+        `when`(member.isFlagship).thenAnswer { ship.isFlagship }
+        doAnswer { inv ->
+            ship.captain = inv.getArgument<PersonAPI?>(0) ?: ship.defaultCaptain
+            null
+        }.`when`(member).setCaptain(nullable(PersonAPI::class.java))
+        doAnswer { inv ->
+            ship.isFlagship = inv.getArgument(0)
+            null
+        }.`when`(member).setFlagship(anyBoolean())
+        ships += ship
+        if (isFlagship) {
+            this.flagship = member
+        }
+        return ship
     }
 }
 

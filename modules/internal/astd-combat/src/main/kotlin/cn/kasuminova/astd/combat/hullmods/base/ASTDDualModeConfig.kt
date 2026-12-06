@@ -8,11 +8,22 @@ import cn.kasuminova.astd.combat.hullmods.base.ASTDDualModeRegistry.register
 import cn.kasuminova.astd.combat.hullmods.base.ASTDDualModeSwitcherIds.SWITCHER_ID
 import cn.kasuminova.astd.impl.combat.DualModeSettingsImpl
 import com.fs.starfarer.api.Global
+import com.fs.starfarer.api.characters.PersonAPI
 import com.fs.starfarer.api.combat.MutableShipStatsAPI
 import com.fs.starfarer.api.combat.ShipAPI
 import com.fs.starfarer.api.combat.ShipVariantAPI
 import com.fs.starfarer.api.fleet.FleetMemberAPI
 import com.fs.starfarer.api.impl.campaign.ids.Tags
+
+enum class DualModeSwitchBlockReason(val i18nKey: String) {
+    NO_FALLBACK_FLAGSHIP_FOR_PLAYER("ui.hullmod.dual_mode_switcher.blocked.no_fallback_flagship"),
+    INTEGRATED_AI_CORE_LOCKED("ui.hullmod.dual_mode_switcher.blocked.integrated_core"),
+}
+
+private const val CAPTAIN_UNREMOVABLE_KEY: String = "\$captain_unremovable"
+private const val AUTOMATED_MOD_AND_TAG: String = "automated"
+
+private val dualModeLog = Global.getLogger(ASTDDualModeRegistry::class.java)
 
 data class ASTDDualModeConfig(
     val switcherId: String,
@@ -230,13 +241,100 @@ private fun ShipVariantAPI.setDualModeNextMarker(config: ASTDDualModeConfig, mar
     addPermaMod(markerId)
 }
 
+// 与原版 Misc.isUnremovable / Misc.isAutomated 语义一致，避免在无游戏上下文环境触发 Misc 静态初始化。
+private fun isUnremovableCaptain(captain: PersonAPI?): Boolean =
+    captain?.memoryWithoutUpdate?.`is`(CAPTAIN_UNREMOVABLE_KEY, true) == true
+
+private fun isAutomatedMember(member: FleetMemberAPI?): Boolean {
+    val variant = member?.variant ?: return false
+    return variant.hasHullMod(AUTOMATED_MOD_AND_TAG) ||
+        variant.hasTag(AUTOMATED_MOD_AND_TAG) ||
+        variant.hullSpec?.hasTag(AUTOMATED_MOD_AND_TAG) == true
+}
+
+internal fun isIntegratedUnremovableAiCore(captain: PersonAPI?): Boolean =
+    captain != null && !captain.isDefault && captain.aiCoreId != null && isUnremovableCaptain(captain)
+
+internal fun resolveFleetMemberForShip(ship: ShipAPI?): FleetMemberAPI? =
+    ship?.fleetMember ?: ship?.mutableStats?.fleetMember
+
+internal fun findFallbackFlagship(current: FleetMemberAPI, members: List<FleetMemberAPI>): FleetMemberAPI? {
+    var occupiedCandidate: FleetMemberAPI? = null
+    for (other in members) {
+        if (other === current) continue
+        if (current.id != null && other.id == current.id) continue
+        if (other.isFighterWing || other.isMothballed) continue
+        if (isAutomatedMember(other)) continue
+        val otherCaptain = other.captain
+        if (otherCaptain == null || otherCaptain.isDefault) {
+            return other
+        }
+        if (!otherCaptain.isPlayer &&
+            otherCaptain.aiCoreId == null &&
+            !isUnremovableCaptain(otherCaptain) &&
+            occupiedCandidate == null
+        ) {
+            occupiedCandidate = other
+        }
+    }
+    return occupiedCandidate
+}
+
+internal fun resolveDualModeSwitchBlockReason(
+    member: FleetMemberAPI?,
+    targetAutomated: Boolean,
+): DualModeSwitchBlockReason? {
+    val fleetData = member?.fleetData ?: return null
+    val fleet = fleetData.fleet ?: return null
+    if (!fleet.isPlayerFleet) return null
+    val captain = member.captain ?: return null
+    if (captain.isDefault) return null
+
+    if (targetAutomated) {
+        if (captain.isPlayer && findFallbackFlagship(member, fleetData.membersListCopy) == null) {
+            return DualModeSwitchBlockReason.NO_FALLBACK_FLAGSHIP_FOR_PLAYER
+        }
+    } else if (isIntegratedUnremovableAiCore(captain)) {
+        return DualModeSwitchBlockReason.INTEGRATED_AI_CORE_LOCKED
+    }
+    return null
+}
+
 internal fun clearIncompatibleDualModeCaptain(member: FleetMemberAPI, config: ASTDDualModeConfig) {
-    val fleet = member.fleetData?.fleet ?: return
+    val fleetData = member.fleetData ?: return
+    val fleet = fleetData.fleet ?: return
     if (!fleet.isPlayerFleet) return
     val captain = member.captain ?: return
     if (captain.isDefault) return
+    val automated = member.variant.hasASTDDualModeAutomated(config)
     val coreId = captain.aiCoreId
-    if (member.variant.hasASTDDualModeAutomated(config) == (coreId != null)) return
+    if (automated == (coreId != null)) return
+
+    if (isUnremovableCaptain(captain)) {
+        dualModeLog.warn("[ASTD] 舰船 ${member.id} 的舰长或完全集成 AI 核心不可移除，已跳过自动卸载")
+        return
+    }
+
+    if (automated && captain.isPlayer) {
+        val fallback = findFallbackFlagship(member, fleetData.membersListCopy)
+        if (fallback == null) {
+            dualModeLog.warn("[ASTD] 舰船 ${member.id} 切换为无人模式时未找到可移交的玩家旗舰，跳过卸载玩家舰长")
+            return
+        }
+        val fallbackCaptain = fallback.captain
+        if (fallbackCaptain != null && !fallbackCaptain.isDefault && !fallbackCaptain.isPlayer) {
+            fallback.captain = null
+        }
+        member.setFlagship(false)
+        member.captain = null
+        fleetData.setFlagship(fallback)
+        fallback.setFlagship(true)
+        fallback.captain = captain
+        fleetData.setSyncNeeded()
+        fleetData.syncIfNeeded()
+        dualModeLog.info("[ASTD] 舰船 ${member.id} 切换为无人模式，已将玩家旗舰移交至 ${fallback.id}")
+        return
+    }
 
     if (coreId != null) fleet.cargo.addCommodity(coreId, 1f)
     member.captain = null

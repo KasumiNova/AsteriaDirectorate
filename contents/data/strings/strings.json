@@ -349,6 +349,8 @@
 		"ui.hullmod.dual_mode_switcher.summary": "通用双模式切换器：在改装界面移除此船插即可在载人 / 无人模式间切换。",
 		"ui.hullmod.dual_mode_switcher.current": "当前模式：<param:#8FB6FF:mode>",
 		"ui.hullmod.dual_mode_switcher.hint": "在改装界面拆下本船插将切换到：<param:#8FB6FF:target>",
+		"ui.hullmod.dual_mode_switcher.blocked.no_fallback_flagship": "无法切换至无人模式：玩家正在指挥本舰，且舰队中不存在其他可移交旗舰的载人舰船。",
+		"ui.hullmod.dual_mode_switcher.blocked.integrated_core": "无法切换至载人模式：本舰已完全集成 AI 核心，卸下该核心前无法切回载人模式。",
 
 		"ui.hullmod.affix_aggressive_swarm_network.desc": "内部用途：词缀系统 R-16。指挥点恢复提升，周期性歼灭指令。",
 		"ui.hullmod.affix_cryo_flux_network.desc": "内部用途：词缀系统 S-02。辐能耗散/排辐强化，EMP 减伤。",
