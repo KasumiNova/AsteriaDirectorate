@@ -7,6 +7,7 @@ import cn.kasuminova.astd.renderer.boxutil.pool.SpriteLease
 import cn.kasuminova.astd.renderer.boxutil.pool.SpriteLeaseKey
 import cn.kasuminova.astd.renderer.boxutil.pool.SpriteLeaseSpec
 import com.fs.starfarer.api.EveryFrameScript
+import com.fs.starfarer.api.GameState
 import com.fs.starfarer.api.Global
 import com.fs.starfarer.api.combat.BaseEveryFrameCombatPlugin
 import com.fs.starfarer.api.combat.CombatEngineAPI
@@ -131,6 +132,18 @@ object ShipGlowRenderer {
     }
 
     fun isReady(engine: CombatEngineAPI): Boolean = engine.customData[ENGINE_KEY] is Plugin
+
+    /**
+     * 装配主窗口与图鉴预览初始化舰船时会调用一次 ship.advance(1e-4f)，并向武器脚本传入全局单例
+     * CombatEngine.getInstance()（仍保留标题战或上一场战斗安装的插件）。此处叠加场景状态与实体在场判定，
+     * 避免将 UI 预览舰误判为战斗实体而隐藏 underSprite。
+     */
+    fun isActiveCombatShip(engine: CombatEngineAPI, ship: ShipAPI?): Boolean {
+        if (ship == null) return false
+        if (Global.getCurrentState() == GameState.CAMPAIGN) return false
+        if (!isReady(engine)) return false
+        return engine.isEntityInPlay(ship)
+    }
 
     fun ensureInstalled(engine: CombatEngineAPI) {
         if (engine.customData[ENGINE_KEY] != null) return
