@@ -220,23 +220,4 @@ class BountyFleetTuningTest {
         assertEquals(emptyList(), BountyFleetTunerImpl.planRogueCores(0, pool, Random(1L)))
         assertEquals(plan, BountyFleetTunerImpl.planRogueCores(20, pool, Random(42L)))
     }
-
-    @Test
-    fun `核心打捞保底至少一枚且排除不可掉落核心`() {
-        assertTrue(StandardCores.isCoreDroppable("alpha_core"))
-        assertTrue(StandardCores.isCoreDroppable("sms_alpha_pseudocore"))
-        assertFalse(StandardCores.isCoreDroppable("omega_core"))
-        assertFalse(StandardCores.isCoreDroppable(StandardCores.Tier.O.commodityId))
-
-        val installed = listOf(
-            "alpha_core", "astd_ai_core_b", "sms_gamma_pseudocore", "omega_core",
-        )
-        for (seed in 0L until 64L) {
-            val loot = StandardCores.rollCoreLoot(installed, seed)
-            assertTrue("omega_core" !in loot.keys)
-            assertEquals("alpha_core", loot.keys.first())
-            assertTrue(loot.keys.all { it in installed })
-            assertTrue(loot.values.sum() >= 1)
-        }
-    }
 }

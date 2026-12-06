@@ -196,6 +196,7 @@ class BountyFleetTunerImpl(
         }
         val cloned = variant.clone()
         cloned.addTag(Tags.TAG_NO_AUTOFIT)
+        cloned.addTag(Tags.VARIANT_CONSISTENT_WEAPON_DROPS)
         val member = Global.getFactory().createFleetMember(FleetMemberType.SHIP, cloned)
         fleet.fleetData.addFleetMember(member)
         member.repairTracker.cr = member.repairTracker.maxCR
@@ -244,7 +245,6 @@ class BountyFleetTunerImpl(
             val officer = createCoreOfficer(coreId, member)
             if (officer != null) member.captain = officer
         }
-        Global.getSector().memoryWithoutUpdate.set(CORES_MEMKEY_PREFIX + bountyKey, ArrayList(plan))
     }
 
     private fun availableRogueCorePool(): List<Pair<String, Float>> {
@@ -311,6 +311,7 @@ class BountyFleetTunerImpl(
             val cloned = (stock ?: current).clone()
             current.tags.forEach { cloned.addTag(it) }
             cloned.addTag(Tags.TAG_NO_AUTOFIT)
+            cloned.addTag(Tags.VARIANT_CONSISTENT_WEAPON_DROPS)
             cloned.setOriginalVariant(if (stock != null) stockId else current.originalVariant)
             member.setVariant(cloned, false, false)
         }
@@ -492,14 +493,12 @@ class BountyFleetTunerImpl(
         const val TUNED_MEMKEY: String = "\$astd_bounty_tuned"
         const val TUNE_VERSION_MEMKEY: String = "\$astd_bounty_tune_version"
 
-        const val CURRENT_TUNE_VERSION: Int = 6
+        const val CURRENT_TUNE_VERSION: Int = 7
         const val LEGACY_TUNE_VERSION: Int = 1
         const val ASTD_FACTION_ID: String = "asteria_directorate"
         const val ASTD_HULL_PREFIX: String = "astd_"
 
         const val MAX_PICK_ATTEMPTS: Int = 200
-
-        const val CORES_MEMKEY_PREFIX: String = "\$astd_bounty_cores_"
 
         const val UNIQUE_HULL_TAG: String = "astd_unique"
 

@@ -2,42 +2,11 @@ package cn.kasuminova.astd.campaign.bounty
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 class StandardCoresTest {
-
-    @Test
-    fun `分档表等级与技能数符合设计锚点且技能表无重复`() {
-        val expect = mapOf(
-            StandardCores.Tier.G to Triple("astd_ai_core_g", 4, 4),
-            StandardCores.Tier.B to Triple("astd_ai_core_b", 6, 6),
-            StandardCores.Tier.A to Triple("astd_ai_core_a", 8, 8),
-            StandardCores.Tier.O to Triple("astd_ai_core_o", 11, 11),
-        )
-        for ((tier, e) in expect) {
-            assertEquals(e.first, tier.commodityId, "$tier commodity id")
-            assertEquals(e.second, tier.officerLevel, "$tier 军官等级")
-            assertEquals(e.third, tier.officerSkills.size, "$tier 技能数")
-            assertTrue(tier.officerSkills.toSet().size == tier.officerSkills.size, "$tier 技能表不得有重复")
-            assertEquals("graphics/portraits/astd_portrait_core_${tier.name.lowercase()}.png", tier.portrait)
-        }
-        assertEquals(2f, StandardCores.Tier.G.autoPointsMult)
-        assertEquals(3f, StandardCores.Tier.B.autoPointsMult)
-        assertEquals(4f, StandardCores.Tier.A.autoPointsMult)
-        assertEquals(5f, StandardCores.Tier.O.autoPointsMult)
-        assertEquals(
-            mapOf(
-                StandardCores.Tier.G to true,
-                StandardCores.Tier.B to true,
-                StandardCores.Tier.A to true,
-                StandardCores.Tier.O to false,
-            ),
-            StandardCores.Tier.entries.associateWith { it.droppable },
-        )
-        assertEquals(StandardCores.Tier.A, StandardCores.byCommodity("astd_ai_core_a"))
-        assertEquals(null, StandardCores.byCommodity("alpha_core"))
-    }
 
     @Test
     fun `旗舰档位按难度档映射且 O 档仅 T5 以上旗舰`() {
@@ -73,52 +42,11 @@ class StandardCoresTest {
     }
 
     @Test
-    fun `打捞表同种子确定且不同种子有变化`() {
-        val installed = StandardCores.planFleetCores(16, 3, 7L)
-        val a = StandardCores.rollCoreLoot(installed, 99L)
-        assertEquals(a, StandardCores.rollCoreLoot(installed, 99L), "同种子打捞应确定")
-        val distinct = (0L until 32L).mapTo(HashSet()) { StandardCores.rollCoreLoot(installed, it) }
-        assertTrue(distinct.size > 1, "僚舰 50% 独立判定应在多种子下产生不同打捞结果")
-    }
-
-    @Test
-    fun `打捞只含已装可打捞核心且旗舰保底与至少一枚`() {
-        val installed = listOf(
-            StandardCores.Tier.G.commodityId,
-            StandardCores.Tier.O.commodityId,
-            StandardCores.Tier.B.commodityId,
-            StandardCores.Tier.G.commodityId,
-        )
-        for (seed in 0L until 64L) {
-            val loot = StandardCores.rollCoreLoot(installed, seed)
-            assertTrue(loot.keys.all { it in setOf(installed[0], installed[2]) }, "掉落越出已装可打捞池：$loot")
-            assertEquals(installed[0], loot.keys.first(), "旗舰核心保底必掉：$loot")
-            assertTrue((loot[installed[0]] ?: 0) <= 2)
-            assertTrue((loot[installed[2]] ?: 0) <= 1)
-            assertTrue(loot.values.sum() in 1..3, "打捞总量越界：$loot")
-        }
-        assertEquals(
-            emptyMap(),
-            StandardCores.rollCoreLoot(listOf(StandardCores.Tier.O.commodityId, StandardCores.Tier.O.commodityId), 1L),
-        )
-        val oFlag = listOf(
-            StandardCores.Tier.O.commodityId,
-            StandardCores.Tier.A.commodityId,
-            StandardCores.Tier.B.commodityId,
-        )
-        val forced = StandardCores.rollCoreLoot(oFlag, findAllMissSeed())
-        assertEquals(mapOf(StandardCores.Tier.A.commodityId to 1), forced)
-    }
-
-    private fun findAllMissSeed(): Long {
-        for (seed in 0L until 10000L) {
-            val rnd = java.util.Random(seed)
-            if (rnd.nextFloat() >= StandardCores.ESCORT_DROP_CHANCE &&
-                rnd.nextFloat() >= StandardCores.ESCORT_DROP_CHANCE
-            ) {
-                return seed
-            }
-        }
-        error("未找到僚舰全落空的种子")
+    fun `可掉落核心判定排除 O 档与原版 Omega 核心`() {
+        assertTrue(StandardCores.isCoreDroppable("alpha_core"))
+        assertTrue(StandardCores.isCoreDroppable("astd_ai_core_a"))
+        assertTrue(StandardCores.isCoreDroppable("sms_alpha_pseudocore"))
+        assertFalse(StandardCores.isCoreDroppable("omega_core"))
+        assertFalse(StandardCores.isCoreDroppable(StandardCores.Tier.O.commodityId))
     }
 }

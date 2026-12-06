@@ -8,7 +8,7 @@ object BountyBootstrap {
         val sector = Global.getSector() ?: return
 
         sector.addTransientScript(BountyFleetTuneScript())
-        sector.addTransientScript(BountyCoreLootScript())
+        sector.addTransientListener(BountyLootListener())
 
         if (!sector.memoryWithoutUpdate.getBoolean(StandardCoreCampaignPlugin.MEMORY_PLUGIN_ADDED)) {
             sector.registerPlugin(StandardCoreCampaignPlugin())
