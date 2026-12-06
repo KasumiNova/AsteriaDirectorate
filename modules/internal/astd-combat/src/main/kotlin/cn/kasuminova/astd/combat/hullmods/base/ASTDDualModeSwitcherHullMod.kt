@@ -4,10 +4,13 @@ import cn.kasuminova.astd.internal.i18n.I18n
 import cn.kasuminova.astd.ui.dsl.HullmodThemes
 import cn.kasuminova.astd.ui.dsl.hullmodCard
 import cn.kasuminova.astd.ui.dsl.v
+import com.fs.starfarer.api.campaign.CampaignUIAPI
+import com.fs.starfarer.api.campaign.econ.MarketAPI
 import com.fs.starfarer.api.combat.BaseHullMod
 import com.fs.starfarer.api.combat.MutableShipStatsAPI
 import com.fs.starfarer.api.combat.ShipAPI
 import com.fs.starfarer.api.ui.TooltipMakerAPI
+import com.fs.starfarer.api.util.Misc
 import java.awt.Color
 
 class ASTDDualModeSwitcherHullMod : BaseHullMod() {
@@ -25,6 +28,25 @@ class ASTDDualModeSwitcherHullMod : BaseHullMod() {
 
     override fun isApplicableToShip(ship: ShipAPI): Boolean = ship.isASTDShip()
 
+    override fun canBeAddedOrRemovedNow(
+        ship: ShipAPI?,
+        marketOrNull: MarketAPI?,
+        mode: CampaignUIAPI.CoreUITradeMode?,
+    ): Boolean {
+        if (resolveSwitchBlockReason(ship) != null) return false
+        return super.canBeAddedOrRemovedNow(ship, marketOrNull, mode)
+    }
+
+    override fun getCanNotBeInstalledNowReason(
+        ship: ShipAPI?,
+        marketOrNull: MarketAPI?,
+        mode: CampaignUIAPI.CoreUITradeMode?,
+    ): String? {
+        val reason = resolveSwitchBlockReason(ship)
+        if (reason != null) return I18n[I18n.Categories.MOD, reason.i18nKey]
+        return super.getCanNotBeInstalledNowReason(ship, marketOrNull, mode)
+    }
+
     override fun addPostDescriptionSection(
         tooltip: TooltipMakerAPI,
         hullSize: ShipAPI.HullSize,
@@ -33,6 +55,7 @@ class ASTDDualModeSwitcherHullMod : BaseHullMod() {
         isForModSpec: Boolean,
     ) {
         val config = ASTDDualModeRegistry.configForShip(ship)
+        val blockReason = resolveSwitchBlockReason(ship)
 
         tooltip.hullmodCard(width, THEME, spec?.displayName) {
             spacer(2f)
@@ -46,8 +69,19 @@ class ASTDDualModeSwitcherHullMod : BaseHullMod() {
                 spacer(4f)
                 para("ui.hullmod.dual_mode_switcher.current", 2f, v("mode", currentModeName))
                 para("ui.hullmod.dual_mode_switcher.hint", 2f, v("target", targetModeName))
+                if (blockReason != null) {
+                    para(blockReason.i18nKey, Misc.getNegativeHighlightColor(), 4f)
+                }
             }
         }
+    }
+
+    private fun resolveSwitchBlockReason(ship: ShipAPI?): DualModeSwitchBlockReason? {
+        val variant = ship?.variant ?: return null
+        val config = ASTDDualModeRegistry.configForShip(ship) ?: return null
+        if (!variant.hasHullMod(config.switcherId)) return null
+        val targetAutomated = !isAutomatedMode(ship, config)
+        return resolveDualModeSwitchBlockReason(resolveFleetMemberForShip(ship), targetAutomated)
     }
 
     private fun isAutomatedMode(ship: ShipAPI?, config: ASTDDualModeConfig): Boolean {

@@ -45,7 +45,16 @@ object ASTDDualModeMirror {
         for ((member, modeId) in batch) {
             val variant = member.variant ?: continue
             val config = ASTDDualModeRegistry.configForVariant(variant) ?: continue
-            if (ASTDAutofitPlugin.activeDualModeId(variant, config) != modeId) {
+            val currentMode = ASTDAutofitPlugin.activeDualModeId(variant, config)
+            if (currentMode != modeId) {
+                val blockReason = resolveDualModeSwitchBlockReason(member, modeId == config.automatedModeId)
+                if (blockReason != null) {
+                    if (!variant.hasHullMod(config.switcherId)) {
+                        variant.addMod(config.switcherId)
+                    }
+                    log.info("[ASTD] 镜像回写已阻止舰船 ${member.id} 切换至 $modeId（原因：$blockReason）")
+                    continue
+                }
                 variant.activateDualMode(config, modeId, null)
                 log.info("[ASTD] 舰船 ${member.id} 已切换至 $modeId")
             }

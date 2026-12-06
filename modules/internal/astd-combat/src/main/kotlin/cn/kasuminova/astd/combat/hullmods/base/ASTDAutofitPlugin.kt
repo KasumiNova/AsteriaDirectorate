@@ -1,6 +1,7 @@
 package cn.kasuminova.astd.combat.hullmods.base
 
 import cn.kasuminova.astd.combat.hullmods.base.ASTDAutofitPlugin.Companion.resolveAutofitGoalMode
+import com.fs.starfarer.api.Global
 import com.fs.starfarer.api.PluginPick
 import com.fs.starfarer.api.campaign.BaseCampaignPlugin
 import com.fs.starfarer.api.campaign.CampaignPlugin.PickPriority
@@ -55,7 +56,19 @@ class ASTDAutofitPlugin(
             current.addMod(config.switcherId)
         }
 
-        val desiredMode = resolveAutofitGoalMode(current, target, config, preFitMode)
+        val rawDesiredMode = resolveAutofitGoalMode(current, target, config, preFitMode)
+        val desiredMode = if (rawDesiredMode != null && rawDesiredMode != preFitMode) {
+            val targetAutomated = rawDesiredMode == config.automatedModeId
+            val blockReason = resolveDualModeSwitchBlockReason(member, targetAutomated)
+            if (blockReason != null) {
+                log.info("[ASTD] 自动装配已阻止舰船 ${member?.id} 切换至 $rawDesiredMode（原因：$blockReason）")
+                preFitMode ?: if (targetAutomated) config.crewedModeId else config.automatedModeId
+            } else {
+                rawDesiredMode
+            }
+        } else {
+            rawDesiredMode
+        }
         if (desiredMode != null && activeDualModeId(current, config) != desiredMode) {
             current.activateDualMode(config, desiredMode)
             delegate.syncUIWithVariant(current)
@@ -79,6 +92,8 @@ class ASTDAutofitPlugin(
     }
 
     companion object {
+        private val log = Global.getLogger(ASTDAutofitPlugin::class.java)
+
         fun activeDualModeId(variant: ShipVariantAPI?, config: ASTDDualModeConfig?): String? {
             if (variant == null || config == null) return null
             return when {

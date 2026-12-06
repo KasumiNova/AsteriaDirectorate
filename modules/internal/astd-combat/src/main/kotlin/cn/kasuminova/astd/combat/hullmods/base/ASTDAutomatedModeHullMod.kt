@@ -2,6 +2,7 @@ package cn.kasuminova.astd.combat.hullmods.base
 
 import cn.kasuminova.astd.ui.dsl.HullmodThemes
 import cn.kasuminova.astd.ui.dsl.hullmodCard
+import com.fs.starfarer.api.Global
 import com.fs.starfarer.api.combat.BaseHullMod
 import com.fs.starfarer.api.combat.MutableShipStatsAPI
 import com.fs.starfarer.api.combat.ShipAPI
@@ -12,6 +13,7 @@ class ASTDAutomatedModeHullMod : BaseHullMod() {
 
     companion object {
         private val THEME = HullmodThemes.AUTOMATED
+        private val log = Global.getLogger(ASTDAutomatedModeHullMod::class.java)
     }
 
     override fun applyEffectsBeforeShipCreation(hullSize: ShipAPI.HullSize, stats: MutableShipStatsAPI, id: String) {
@@ -21,9 +23,16 @@ class ASTDAutomatedModeHullMod : BaseHullMod() {
         if (id != config.automatedModeId) return
 
         if (!variant.hasHullMod(config.switcherId)) {
+            val member = stats.fleetMember
+            val blockReason = resolveDualModeSwitchBlockReason(member, targetAutomated = false)
+            if (blockReason != null) {
+                variant.addMod(config.switcherId)
+                log.info("[ASTD] 已阻止舰船 ${member?.id} 切换至载人模式（原因：$blockReason）")
+                return
+            }
             variant.activateDualMode(config, config.crewedModeId, stats)
             variant.addMod(config.switcherId)
-            stats?.fleetMember?.let { ASTDDualModeMirror.record(it, config.crewedModeId) }
+            member?.let { ASTDDualModeMirror.record(it, config.crewedModeId) }
             return
         }
 

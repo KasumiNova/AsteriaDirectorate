@@ -20,6 +20,12 @@ class ASTDDualModeRefitListener : RefitScreenListener {
             variant.ensureASTDDualModeState(config, null)
         } else if (variant.hasASTDDualModeState(config)) {
             val target = if (variant.hasASTDDualModeAutomated(config)) config.crewedModeId else config.automatedModeId
+            val blockReason = resolveDualModeSwitchBlockReason(member, target == config.automatedModeId)
+            if (blockReason != null) {
+                variant.addMod(config.switcherId)
+                log.info("[ASTD] 舰船 ${member.id} 在保存装配时阻止切换至 $target（原因：$blockReason）")
+                return
+            }
             variant.activateDualMode(config, target, null)
             variant.addMod(config.switcherId)
             log.info("[ASTD] 舰船 ${member.id} 在保存装配时切换至 $target")
