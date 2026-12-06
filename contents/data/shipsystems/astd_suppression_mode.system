@@ -4,5 +4,7 @@
     "aiType": "CUSTOM",
     "aiScript": "cn.kasuminova.astd.combat.shipsystems.ASTDSuppressionModeSystemAI",
     "statsScript": "cn.kasuminova.astd.combat.shipsystems.ASTDSuppressionModeSystemStats",
-    "useSound": "system_ammo_feeder"
+    "useSound": "astd_suppression_mode_activate",
+    "loopSound": "astd_suppression_mode_loop",
+    "deactivateSound": "astd_suppression_mode_end"
 }

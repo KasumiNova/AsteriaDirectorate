@@ -4,5 +4,5 @@
     "aiType": "CUSTOM",
     "aiScript": "cn.kasuminova.astd.combat.shipsystems.ASTDBurstFlowSystemAI",
     "statsScript": "cn.kasuminova.astd.combat.shipsystems.ASTDBurstFlowSystemStats",
-    "useSound": "system_temporalshell"
+    "useSound": "astd_lh_001_burst_flow_activate"
 }

@@ -4,5 +4,6 @@
     "aiType": "CUSTOM",
     "aiScript": "cn.kasuminova.astd.combat.shipsystems.GravTimeflowInterferenceSystemAI",
     "statsScript": "cn.kasuminova.astd.combat.shipsystems.GravTimeflowInterferenceSystemStats",
-    "useSound": "system_temporalshell"
+    "useSound": "astd_grav_timeflow_interference_activate",
+    "loopSound": "astd_grav_timeflow_interference_loop"
 }

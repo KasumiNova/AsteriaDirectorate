@@ -4,6 +4,7 @@
     "aiType": "CUSTOM",
     "aiScript": "cn.kasuminova.astd.combat.shipsystems.GravStormSystemAI",
     "statsScript": "cn.kasuminova.astd.combat.shipsystems.GravStormSystemStats",
-    "useSound": "system_quantumdisruptor",
+    "useSound": "astd_grav_storm_activate",
+    "loopSound": "astd_grav_storm_loop",
     "canUseWhileRightClickSystemOn": true
 }
