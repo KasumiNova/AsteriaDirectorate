@@ -2,10 +2,13 @@ package cn.kasuminova.astd.impl.render
 
 import org.lwjgl.opengl.GL11
 import org.lwjgl.opengl.GL20
+import java.util.concurrent.ConcurrentHashMap
 
 object ShaderCompatibility {
     const val POSITION_ATTRIBUTE = 0
     const val UV_ATTRIBUTE = 1
+
+    private val uniformLocations = ConcurrentHashMap<Int, ConcurrentHashMap<String, Int>>()
 
     const val VERTEX_SHADER_SOURCE = """
         attribute vec2 a_position;
@@ -59,6 +62,7 @@ object ShaderCompatibility {
                 GL20.glDeleteProgram(program)
                 throw IllegalStateException("Failed to link shader program $id: $message")
             }
+            uniformLocations.remove(program)
             return program
         } finally {
             GL20.glDeleteShader(vertexShader)
@@ -66,10 +70,22 @@ object ShaderCompatibility {
         }
     }
 
+    fun uniformLocation(program: Int, name: String): Int {
+        if (program <= 0) return -1
+        val byName = uniformLocations.computeIfAbsent(program) { ConcurrentHashMap() }
+        return byName.computeIfAbsent(name) { GL20.glGetUniformLocation(program, name) }
+    }
+
+    fun deleteProgram(program: Int) {
+        if (program == 0) return
+        uniformLocations.remove(program)
+        GL20.glDeleteProgram(program)
+    }
+
     fun uploadClip(program: Int, clip: ShaderClip) {
-        GL20.glUniform2f(GL20.glGetUniformLocation(program, "u_clipCenter"), clip.centerX, clip.centerY)
+        GL20.glUniform2f(uniformLocation(program, "u_clipCenter"), clip.centerX, clip.centerY)
         GL20.glUniform4f(
-            GL20.glGetUniformLocation(program, "u_clipTransform"),
+            uniformLocation(program, "u_clipTransform"),
             clip.scaleX,
             clip.scaleY,
             clip.offsetX,

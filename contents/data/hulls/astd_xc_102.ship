@@ -171,8 +171,7 @@
       "mount": "TURRET",
       "arc": 0,
       "angle": 0,
-      "locations": [2.5, -0],
-      "renderOrderMod": 3
+      "locations": [2.5, -0]
     },
     {
       "id": "WS0018",
@@ -188,289 +187,97 @@
     {
       "location": [-87.5, 23.5],
       "length": 50,
-      "width": 10,
+      "width": 12.5,
       "angle": 180,
       "contrailSize": 30,
-      "style": "ASTD_ARC"
-    },
-    {
-      "location": [-87.5, 19.5],
-      "length": 30,
-      "width": 6,
-      "angle": 180,
-      "contrailSize": 16,
-      "style": "ASTD_ARC"
-    },
-    {
-      "location": [-87.5, 27.5],
-      "length": 30,
-      "width": 6,
-      "angle": 180,
-      "contrailSize": 16,
       "style": "ASTD_ARC"
     },
     {
       "location": [-87.5, -23.5],
       "length": 50,
-      "width": 10,
+      "width": 12.5,
       "angle": -180,
       "contrailSize": 30,
-      "style": "ASTD_ARC"
-    },
-    {
-      "location": [-87.5, -27.5],
-      "length": 30,
-      "width": 6,
-      "angle": -180,
-      "contrailSize": 16,
-      "style": "ASTD_ARC"
-    },
-    {
-      "location": [-87.5, -19.5],
-      "length": 30,
-      "width": 6,
-      "angle": -180,
-      "contrailSize": 16,
       "style": "ASTD_ARC"
     },
     {
       "location": [-75.5, 46],
       "length": 75,
-      "width": 15,
+      "width": 18.75,
       "angle": 180,
       "contrailSize": 30,
-      "style": "ASTD_ARC"
-    },
-    {
-      "location": [-75.5, 42],
-      "length": 41,
-      "width": 6,
-      "angle": 180,
-      "contrailSize": 16,
-      "style": "ASTD_ARC"
-    },
-    {
-      "location": [-75.5, 50],
-      "length": 41,
-      "width": 6,
-      "angle": 180,
-      "contrailSize": 16,
       "style": "ASTD_ARC"
     },
     {
       "location": [-75.5, -46],
       "length": 75,
-      "width": 15,
+      "width": 18.75,
       "angle": -180,
       "contrailSize": 30,
-      "style": "ASTD_ARC"
-    },
-    {
-      "location": [-75.5, -50],
-      "length": 41,
-      "width": 6,
-      "angle": -180,
-      "contrailSize": 16,
-      "style": "ASTD_ARC"
-    },
-    {
-      "location": [-75.5, -42],
-      "length": 41,
-      "width": 6,
-      "angle": -180,
-      "contrailSize": 16,
       "style": "ASTD_ARC"
     },
     {
       "location": [-69.5, 64],
       "length": 80,
-      "width": 15,
+      "width": 18.75,
       "angle": 140,
       "contrailSize": 30,
-      "style": "ASTD_ARC"
-    },
-    {
-      "location": [-72.099998, 60.900002],
-      "length": 41,
-      "width": 6,
-      "angle": 140,
-      "contrailSize": 16,
-      "style": "ASTD_ARC"
-    },
-    {
-      "location": [-66.900002, 67.099998],
-      "length": 41,
-      "width": 6,
-      "angle": 140,
-      "contrailSize": 16,
       "style": "ASTD_ARC"
     },
     {
       "location": [-69.5, -64],
       "length": 80,
-      "width": 15,
+      "width": 18.75,
       "angle": -140,
       "contrailSize": 30,
-      "style": "ASTD_ARC"
-    },
-    {
-      "location": [-66.900002, -67.099998],
-      "length": 41,
-      "width": 6,
-      "angle": -140,
-      "contrailSize": 16,
-      "style": "ASTD_ARC"
-    },
-    {
-      "location": [-72.099998, -60.900002],
-      "length": 41,
-      "width": 6,
-      "angle": -140,
-      "contrailSize": 16,
       "style": "ASTD_ARC"
     },
     {
       "location": [-56.5, 103],
       "length": 75,
-      "width": 15,
+      "width": 18.75,
       "angle": 145,
       "contrailSize": 60,
-      "style": "ASTD_ARC"
-    },
-    {
-      "location": [-58.799999, 99.699997],
-      "length": 41,
-      "width": 6,
-      "angle": 145,
-      "contrailSize": 33,
-      "style": "ASTD_ARC"
-    },
-    {
-      "location": [-54.200001, 106.300003],
-      "length": 41,
-      "width": 6,
-      "angle": 145,
-      "contrailSize": 33,
       "style": "ASTD_ARC"
     },
     {
       "location": [-56.5, -103],
       "length": 75,
-      "width": 15,
+      "width": 18.75,
       "angle": -145,
       "contrailSize": 30,
-      "style": "ASTD_ARC"
-    },
-    {
-      "location": [-54.200001, -106.300003],
-      "length": 41,
-      "width": 6,
-      "angle": -145,
-      "contrailSize": 16,
-      "style": "ASTD_ARC"
-    },
-    {
-      "location": [-58.799999, -99.699997],
-      "length": 41,
-      "width": 6,
-      "angle": -145,
-      "contrailSize": 16,
       "style": "ASTD_ARC"
     },
     {
       "location": [-44.5, 178.5],
       "length": 60,
-      "width": 15,
+      "width": 18.75,
       "angle": 130,
       "contrailSize": 60,
       "style": "ASTD_ARC"
     },
     {
-      "location": [-47.599998, 175.899994],
-      "length": 33,
-      "width": 6,
-      "angle": 130,
-      "contrailSize": 33,
-      "style": "ASTD_ARC"
-    },
-    {
-      "location": [-41.400002, 181.100006],
-      "length": 33,
-      "width": 6,
-      "angle": 130,
-      "contrailSize": 33,
-      "style": "ASTD_ARC"
-    },
-    {
       "location": [-44.5, -178.5],
       "length": 60,
-      "width": 15,
+      "width": 18.75,
       "angle": -130,
       "contrailSize": 30,
-      "style": "ASTD_ARC"
-    },
-    {
-      "location": [-41.400002, -181.100006],
-      "length": 33,
-      "width": 6,
-      "angle": -130,
-      "contrailSize": 16,
-      "style": "ASTD_ARC"
-    },
-    {
-      "location": [-47.599998, -175.899994],
-      "length": 33,
-      "width": 6,
-      "angle": -130,
-      "contrailSize": 16,
       "style": "ASTD_ARC"
     },
     {
       "location": [-4, 202.5],
       "length": 45,
-      "width": 10,
+      "width": 12.5,
       "angle": 130,
       "contrailSize": 30,
-      "style": "ASTD_ARC"
-    },
-    {
-      "location": [-7.1, 199.899994],
-      "length": 25,
-      "width": 6,
-      "angle": 130,
-      "contrailSize": 16,
-      "style": "ASTD_ARC"
-    },
-    {
-      "location": [-0.9, 205.100006],
-      "length": 25,
-      "width": 6,
-      "angle": 130,
-      "contrailSize": 16,
       "style": "ASTD_ARC"
     },
     {
       "location": [-4, -202.5],
       "length": 45,
-      "width": 10,
+      "width": 12.5,
       "angle": -130,
       "contrailSize": 30,
-      "style": "ASTD_ARC"
-    },
-    {
-      "location": [-0.9, -205.100006],
-      "length": 25,
-      "width": 6,
-      "angle": -130,
-      "contrailSize": 16,
-      "style": "ASTD_ARC"
-    },
-    {
-      "location": [-7.1, -199.899994],
-      "length": 25,
-      "width": 6,
-      "angle": -130,
-      "contrailSize": 16,
       "style": "ASTD_ARC"
     }
   ],

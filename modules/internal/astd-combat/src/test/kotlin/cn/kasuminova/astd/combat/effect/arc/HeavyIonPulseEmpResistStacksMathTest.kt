@@ -136,4 +136,35 @@ class HeavyIonPulseEmpResistStacksMathTest {
         assertEquals(1f + 19 * 0.08f, f.empStat.modifiedValue, 1e-6f)
         assertEquals(1.0f, f.energyStat.modifiedValue, 1e-6f)
     }
+
+    @Test
+    fun `极小正数探针分母钳制 防乘数毒化且常规区间精确保持位移`() {
+        assertEquals(1.5f, HeavyIonPulseTuning.resolveEmpShiftMult(0.5f, 0.25f), 1e-6f)
+        assertEquals(1.5f, HeavyIonPulseTuning.resolveEmpShiftMult(1.0f, 0.5f), 1e-6f)
+        assertEquals(51f, HeavyIonPulseTuning.resolveEmpShiftMult(0.01f, 0.5f), 1e-5f)
+        assertEquals(51f, HeavyIonPulseTuning.resolveEmpShiftMult(1e-5f, 0.5f), 1e-5f)
+
+        assertEquals(1f, HeavyIonPulseTuning.resolveEmpShiftMult(0f, 0.5f), 1e-6f)
+        assertEquals(1f, HeavyIonPulseTuning.resolveEmpShiftMult(-0.2f, 0.5f), 1e-6f)
+        assertEquals(1f, HeavyIonPulseTuning.resolveEmpShiftMult(0.5f, 0f), 1e-6f)
+        assertEquals(1f, HeavyIonPulseTuning.resolveEmpShiftMult(0.5f, -0.5f), 1e-6f)
+        assertEquals(1f, HeavyIonPulseTuning.resolveEmpShiftMult(Float.NaN, 0.5f), 1e-6f)
+        assertEquals(1f, HeavyIonPulseTuning.resolveEmpShiftMult(Float.POSITIVE_INFINITY, 0.5f), 1e-6f)
+        assertEquals(1f, HeavyIonPulseTuning.resolveEmpShiftMult(0.5f, Float.NaN), 1e-6f)
+        assertEquals(1f, HeavyIonPulseTuning.resolveEmpShiftMult(0.5f, Float.POSITIVE_INFINITY), 1e-6f)
+    }
+
+    @Test
+    fun `极小正数 EMP 探针下层数施加不产生毒化乘数`() {
+        val f = newFixture(perStack = 0.08f)
+        f.empStat.modifyMult("third_party_probe", 1e-5f)
+        f.stacks.addStacks(20)
+        f.stacks.advance(0.01f)
+        assertEquals(19, f.stacks.stacks)
+        val expectedShift = 19 * 0.08f
+        val expectedMult = (HeavyIonPulseTuning.PIERCE_COMPENSATION_FLOOR + expectedShift) /
+            HeavyIonPulseTuning.PIERCE_COMPENSATION_FLOOR
+        assertEquals(expectedMult, f.empStat.getMultStatMod(HeavyIonPulseEmpResistStacks.BUFF_ID)!!.value, 1e-4f)
+        assertEquals(1e-5f * expectedMult, f.empStat.modifiedValue, 1e-6f)
+    }
 }

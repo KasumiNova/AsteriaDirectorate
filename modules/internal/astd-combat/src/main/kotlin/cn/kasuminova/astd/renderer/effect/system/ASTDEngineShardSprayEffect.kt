@@ -132,12 +132,13 @@ internal object ASTDEngineShardSprayEffect {
                     null
                 } ?: continue
 
-                val engineColor = try {
+                val rawColor = try {
                     engine.engineColor ?: slot.color
                 } catch (t: Throwable) {
                     log.warn("[ASTD] engine shard spray read color failed hull=${ship.hullSpec?.hullId}", t)
                     slot.color
                 }
+                val engineColor = resolveShardColor(engine, rawColor)
                 val core = brighten(engineColor)
 
                 val spec = TriShardSpec(
@@ -230,10 +231,28 @@ internal object ASTDEngineShardSprayEffect {
             }
         }
 
+        private fun resolveShardColor(engine: ShipEngineAPI, rawColor: Color?): Color {
+            if (rawColor != null && rawColor.alpha >= 10 && (rawColor.red + rawColor.green + rawColor.blue) >= 10) {
+                return rawColor
+            }
+            val styleId = engine.styleId
+            return when {
+                styleId.equals("ASTD_ARC", ignoreCase = true) -> ARC_FALLBACK_COLOR
+                styleId.equals("ASTD_LENS", ignoreCase = true) -> LENS_FALLBACK_COLOR
+                else -> {
+                    val contrail = engine.contrailColor
+                    if (contrail != null) Color(contrail.red, contrail.green, contrail.blue, 255) else Color.WHITE
+                }
+            }
+        }
+
         private fun brighten(color: Color): Color = Color(
             (color.red * CORE_BRIGHTEN).toInt().coerceAtMost(255),
             (color.green * CORE_BRIGHTEN).toInt().coerceAtMost(255),
             (color.blue * CORE_BRIGHTEN).toInt().coerceAtMost(255),
         )
     }
+
+    private val ARC_FALLBACK_COLOR = Color(110, 185, 240, 255)
+    private val LENS_FALLBACK_COLOR = Color(185, 90, 255, 255)
 }

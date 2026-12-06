@@ -40,14 +40,19 @@ object ShipGlowRenderer {
 
     private val redVariantPaths = HashMap<String, String>()
 
-    // weapon.sprite 是规格级共享实例，战斗内修改的颜色会残留到装配界面，必须保存并在战役侧恢复。
+    // weapon.sprite 与 weapon.underSpriteAPI 均为规格级共享实例，战斗内修改的颜色会残留到装配界面，必须保存并在战役侧恢复。
     private val suppressedSprites = IdentityHashMap<SpriteAPI, Color>()
 
-    fun suppressVanillaSprite(sprite: SpriteAPI) {
+    private fun suppressVanillaSprite(sprite: SpriteAPI) {
         suppressedSprites.getOrPut(sprite) { Color(sprite.color.red, sprite.color.green, sprite.color.blue, sprite.color.alpha) }
         if (sprite.color.alpha != 0) {
             sprite.color = Color(sprite.color.red, sprite.color.green, sprite.color.blue, 0)
         }
+    }
+
+    fun suppressVanillaWeaponSprites(weapon: WeaponAPI) {
+        weapon.sprite?.let(::suppressVanillaSprite)
+        weapon.underSpriteAPI?.let(::suppressVanillaSprite)
     }
 
     fun restoreSuppressedSprites() {
@@ -89,7 +94,9 @@ object ShipGlowRenderer {
             if (!id.startsWith("astd_")) continue
             val spec = settings.getWeaponSpec(id)
             if (spec.type != WeaponAPI.WeaponType.DECORATIVE) continue
-            val path = spec.turretSpriteName ?: continue
+            val path = spec.turretUnderSpriteName?.takeIf { it.isNotEmpty() }
+                ?: spec.turretSpriteName?.takeIf { it.isNotEmpty() }
+                ?: continue
             if (!path.startsWith(OVERLAY_SPRITE_PREFIX)) continue
             if (load(path)) overlaySpritePaths[id] = path
         }
@@ -243,10 +250,10 @@ object ShipGlowRenderer {
                     baseSizeHalfWidth = shipSprite.width / 2f,
                     baseSizeHalfHeight = shipSprite.height / 2f,
                     color = Color(1f, 1f, 1f, 0f),
-                    emissiveColor = Color(0.6f, 0.6f, 0.6f, 0f),
-                    glowPower = 0.05f,
-                    alphaToEmissive = 1f,
-                    isAdditionEmissive = true,
+                    emissiveColor = Color(1f, 1f, 1f, 0f),
+                    glowPower = 0.08f,
+                    alphaToEmissive = 0f,
+                    isAdditionEmissive = false,
                     isIgnoreIllumination = true,
                 ),
             )
@@ -294,6 +301,7 @@ object ShipGlowRenderer {
             val baseAlpha = 1f - blend
             att.base.entity.setStateVanilla(loc, facing)
             att.base.entity.materialData.setColor(att.baseColor)
+            att.base.entity.materialData.setEmissiveColor(att.baseColor)
             att.base.entity.materialData.setColorAlpha(baseAlpha)
             att.base.entity.materialData.setEmissiveColorAlpha(baseAlpha)
 

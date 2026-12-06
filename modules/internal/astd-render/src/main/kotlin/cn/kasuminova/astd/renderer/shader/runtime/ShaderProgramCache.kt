@@ -2,7 +2,6 @@ package cn.kasuminova.astd.renderer.shader.runtime
 
 import cn.kasuminova.astd.impl.render.ShaderCompatibility
 import cn.kasuminova.astd.renderer.shader.base.ShaderProgramSpec
-import org.lwjgl.opengl.GL20
 
 class ShaderProgramCache {
     private val programs = LinkedHashMap<String, Int>()
@@ -18,7 +17,7 @@ class ShaderProgramCache {
 
     fun deleteAll() {
         for (program in programs.values) {
-            GL20.glDeleteProgram(program)
+            ShaderCompatibility.deleteProgram(program)
         }
         programs.clear()
     }

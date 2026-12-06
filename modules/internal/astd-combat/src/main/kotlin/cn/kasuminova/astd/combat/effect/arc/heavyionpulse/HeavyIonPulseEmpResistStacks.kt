@@ -63,10 +63,9 @@ class HeavyIonPulseEmpResistStacks(
 
         val stat = ship.mutableStats.empDamageTakenMult
         stat.unmodifyMult(BUFF_ID)
-        val current = stat.modifiedValue
-        if (current > 0f) {
-            val shifted = current + empShift
-            stat.modifyMult(BUFF_ID, shifted / current)
+        val empMult = HeavyIonPulseTuning.resolveEmpShiftMult(stat.modifiedValue, empShift)
+        if (empMult != 1f) {
+            stat.modifyMult(BUFF_ID, empMult)
         }
 
         val energyStat = ship.mutableStats.energyDamageTakenMult

@@ -47,7 +47,10 @@ class ProjectileVfxDriverImpl(
             return
         }
         val inPlay = engine.isEntityInPlay(active)
-        val alive = inPlay && !active.isExpired && !active.didDamage()
+        val canPassThrough = active.projectileSpec?.let {
+            it.isPassThroughFighters || it.isPassThroughMissiles
+        } == true
+        val alive = inPlay && !active.isExpired && (!active.didDamage() || (canPassThrough && !active.isFading))
         val location = if (inPlay) active.location else null
         val facing = if (inPlay) active.facing else 0f
         advanceInternal(engine, location, facing, amount, alive)

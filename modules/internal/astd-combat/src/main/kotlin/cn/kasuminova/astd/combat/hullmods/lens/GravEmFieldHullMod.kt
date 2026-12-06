@@ -1,5 +1,6 @@
 package cn.kasuminova.astd.combat.hullmods.lens
 
+import cn.kasuminova.astd.combat.effect.arc.heavyionpulse.HeavyIonPulseTuning
 import cn.kasuminova.astd.combat.hullmods.lens.GravEmFieldHullMod.Companion.isZw002Ship
 import cn.kasuminova.astd.combat.shipsystems.GravStormSystemStats
 import cn.kasuminova.astd.impl.difficulty.DifficultyTuningImpl
@@ -151,10 +152,12 @@ class GravEmFieldHullMod : BaseHullMod() {
 
         val empStat = stats.empDamageTakenMult
         empStat.unmodifyMult(modId)
-        val currentEmp = empStat.modifiedValue
-        if (currentEmp > 0f) {
-            val shifted = currentEmp + values.empResistReduction * scale
-            empStat.modifyMult(modId, shifted / currentEmp)
+        val empMult = HeavyIonPulseTuning.resolveEmpShiftMult(
+            empStat.modifiedValue,
+            values.empResistReduction * scale,
+        )
+        if (empMult != 1f) {
+            empStat.modifyMult(modId, empMult)
         }
 
         val reductionMult = 1f - values.statPenalty * scale

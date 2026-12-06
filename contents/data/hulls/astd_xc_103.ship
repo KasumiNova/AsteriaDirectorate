@@ -98,121 +98,56 @@
       "mount": "TURRET",
       "arc": 0,
       "angle": 0,
-      "locations": [0, -0],
-      "renderOrderMod": 3
+      "locations": [0, -0]
     }
   ],
   "engineSlots": [
     {
       "location": [-58, 62.5],
       "length": 60,
-      "width": 10,
+      "width": 12.5,
       "angle": 150,
       "contrailSize": 30,
-      "style": "ASTD_ARC"
-    },
-    {
-      "location": [-60, 59],
-      "length": 25,
-      "width": 6,
-      "angle": 150,
-      "contrailSize": 16,
-      "style": "ASTD_ARC"
-    },
-    {
-      "location": [-56, 66],
-      "length": 25,
-      "width": 6,
-      "angle": 150,
-      "contrailSize": 16,
       "style": "ASTD_ARC"
     },
     {
       "location": [-58, -62.5],
       "length": 60,
-      "width": 10,
+      "width": 12.5,
       "angle": -150,
       "contrailSize": 30,
-      "style": "ASTD_ARC"
-    },
-    {
-      "location": [-56, -66],
-      "length": 25,
-      "width": 6,
-      "angle": -150,
-      "contrailSize": 16,
-      "style": "ASTD_ARC"
-    },
-    {
-      "location": [-60, -59],
-      "length": 25,
-      "width": 6,
-      "angle": -150,
-      "contrailSize": 16,
       "style": "ASTD_ARC"
     },
     {
       "location": [-60.5, 30.5],
       "length": 60,
-      "width": 10,
+      "width": 12.5,
       "angle": 180,
       "contrailSize": 30,
-      "style": "ASTD_ARC"
-    },
-    {
-      "location": [-60.5, 26.5],
-      "length": 25,
-      "width": 6,
-      "angle": 180,
-      "contrailSize": 16,
       "style": "ASTD_ARC"
     },
     {
       "location": [-60.5, -30.5],
       "length": 60,
-      "width": 10,
+      "width": 12.5,
       "angle": -180,
       "contrailSize": 30,
-      "style": "ASTD_ARC"
-    },
-    {
-      "location": [-60.5, -26.5],
-      "length": 25,
-      "width": 6,
-      "angle": -180,
-      "contrailSize": 16,
       "style": "ASTD_ARC"
     },
     {
       "location": [-63.5, 16.5],
       "length": 70,
-      "width": 10,
+      "width": 12.5,
       "angle": 180,
       "contrailSize": 30,
-      "style": "ASTD_ARC"
-    },
-    {
-      "location": [-63.5, 12.5],
-      "length": 30,
-      "width": 6,
-      "angle": 180,
-      "contrailSize": 16,
       "style": "ASTD_ARC"
     },
     {
       "location": [-63.5, -16.5],
       "length": 70,
-      "width": 10,
+      "width": 12.5,
       "angle": -180,
       "contrailSize": 30,
-      "style": "ASTD_ARC"
-    },
-    {
-      "location": [-63.5, -12.5],
-      "length": 30,
-      "width": 6,
-      "angle": -180,
-      "contrailSize": 16,
       "style": "ASTD_ARC"
     }
   ],

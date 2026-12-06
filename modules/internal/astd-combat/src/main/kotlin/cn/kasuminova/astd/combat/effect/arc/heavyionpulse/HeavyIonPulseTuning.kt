@@ -56,4 +56,16 @@ object HeavyIonPulseTuning {
     // applyDamage 会再次乘目标 empDamageTakenMult，补偿量必须先除以该乘区。
     fun empPierceApplied(extra: Float, mult: Float): Float =
         if (mult <= 0f) 0f else extra / maxOf(mult, PIERCE_COMPENSATION_FLOOR)
+
+    // 绝对位移削抗按分母下限钳制，避免第三方极小正数 EMP 探针导致乘数异常放大。
+    fun resolveEmpShiftMult(
+        current: Float,
+        empShift: Float,
+        minBase: Float = PIERCE_COMPENSATION_FLOOR,
+    ): Float {
+        if (!current.isFinite() || !empShift.isFinite() || !minBase.isFinite()) return 1f
+        if (current <= 0f || empShift <= 0f || minBase <= 0f) return 1f
+        val safeCurrent = maxOf(current, minBase)
+        return (safeCurrent + empShift) / safeCurrent
+    }
 }

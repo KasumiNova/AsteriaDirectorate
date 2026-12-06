@@ -10,6 +10,7 @@ import cn.kasuminova.astd.renderer.effect.system.WeaponGlowLayer
 import cn.kasuminova.astd.renderer.effect.system.Xc002GhostWingsEffect
 import cn.kasuminova.astd.renderer.projectile.driver.ProjectileVfxDriverPlugin
 import cn.kasuminova.astd.renderer.projectile.driver.ProjectileVfxSpecs
+import cn.kasuminova.astd.renderer.shield.AstdShieldRenderer
 import com.fs.starfarer.api.Global
 import com.fs.starfarer.api.combat.CombatEngineAPI
 
@@ -68,6 +69,12 @@ internal object CombatVfxBootstrap {
             Xc002GhostWingsEffect.ensureInstalled(engine)
         } catch (ex: Throwable) {
             log.warn("[ASTD] Xc002GhostWingsEffect.ensureInstalled failed", ex)
+        }
+
+        try {
+            AstdShieldRenderer.ensureInstalled(engine)
+        } catch (ex: Throwable) {
+            log.warn("[ASTD] AstdShieldRenderer.ensureInstalled failed", ex)
         }
     }
 }

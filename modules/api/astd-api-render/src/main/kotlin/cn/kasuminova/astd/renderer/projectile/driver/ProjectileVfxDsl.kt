@@ -501,6 +501,14 @@ class ShardWakeBuilder {
     private var timerFullLo = 0.15f
     private var timerFullHi = 0.3f
     private var timerFadeOut = 0.3f
+    private var spritePath = "graphics/fx/astd_shard_tri.png"
+    private var uniformAspect = false
+
+    /** 指定碎片精灵贴图路径及是否保持等比宽高。 */
+    fun sprite(path: String, uniformAspect: Boolean = false) {
+        spritePath = path
+        this.uniformAspect = uniformAspect
+    }
 
     /** 设置发射间隔与每次发射数量。 */
     fun cadence(intervalSeconds: Float, count: Int) {
@@ -559,6 +567,8 @@ class ShardWakeBuilder {
         timerFullLo = timerFullLo,
         timerFullHi = timerFullHi,
         timerFadeOut = timerFadeOut,
+        spritePath = spritePath,
+        uniformAspect = uniformAspect,
     )
 }
 
@@ -594,7 +604,7 @@ class MachRingBuilder {
         texturePath = path
     }
 
-    /** 设置横向压扁比例、起止尺寸倍率与三段寿命时长。 */
+    /** 设置横向压扁比例、起止尺寸倍率与三段寿命时长（时长会被限制为非负）。 */
     fun shape(
         flatten: Float = this.flatten,
         growthStart: Float = this.growthStart, growthEnd: Float = this.growthEnd,
@@ -602,7 +612,9 @@ class MachRingBuilder {
     ) {
         this.flatten = flatten
         this.growthStart = growthStart; this.growthEnd = growthEnd
-        this.fadeIn = fadeIn; this.full = full; this.fadeOut = fadeOut
+        this.fadeIn = fadeIn.coerceAtLeast(0f)
+        this.full = full.coerceAtLeast(0f)
+        this.fadeOut = fadeOut.coerceAtLeast(0f)
     }
 
     /** 设置环沿发射方向的速度范围，不调用时环保持在生成位置。 */

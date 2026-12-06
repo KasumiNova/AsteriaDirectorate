@@ -2,6 +2,7 @@ package cn.kasuminova.astd.renderer.shader.runtime
 
 import cn.kasuminova.astd.impl.render.ShaderClip
 import cn.kasuminova.astd.impl.render.ShaderCompatibility
+import cn.kasuminova.astd.impl.render.ShaderGlState
 import cn.kasuminova.astd.impl.render.ShaderQuadRenderer
 import cn.kasuminova.astd.renderer.shader.base.ShaderBlendMode
 import cn.kasuminova.astd.renderer.shader.base.ShaderEffectLayer
@@ -17,12 +18,14 @@ import org.lwjgl.opengl.GL12
 import org.lwjgl.opengl.GL13
 import org.lwjgl.opengl.GL20
 import java.util.EnumSet
+import kotlin.math.abs
 
 class ShaderLayerPlugin(private val queue: ShaderRenderQueue) : BaseCombatLayeredRenderingPlugin(CombatEngineLayers.ABOVE_PARTICLES) {
     private var expired = false
     private val programCache = ShaderProgramCache()
     private val quadRenderer = ShaderQuadRenderer()
     private val textureCache = ShaderTextureCache()
+    private val uniformNameCache = HashMap<String, String>()
 
     override fun getActiveLayers(): EnumSet<CombatEngineLayers> {
         return EnumSet.of(
@@ -54,16 +57,35 @@ class ShaderLayerPlugin(private val queue: ShaderRenderQueue) : BaseCombatLayere
         val shaderLayer = shaderLayer(layer)
         val snapshots = queue.snapshotsForLayer(shaderLayer)
         if (snapshots.isEmpty()) return
-        val clip = ShaderClip.world(viewport.center.x, viewport.center.y, viewport.visibleWidth, viewport.visibleHeight)
+        val viewCenterX = viewport.center.x
+        val viewCenterY = viewport.center.y
+        val halfVisW = viewport.visibleWidth * 0.5f
+        val halfVisH = viewport.visibleHeight * 0.5f
+        val clip = ShaderClip.world(viewCenterX, viewCenterY, viewport.visibleWidth, viewport.visibleHeight)
 
         ShaderStateGuard.withSavedState {
             GL11.glDisable(GL11.GL_CULL_FACE)
             GL11.glEnable(GL11.GL_BLEND)
+            var activeBlend: ShaderBlendMode? = null
+            var activeProgram = -1
             for (submission in snapshots) {
-                applyBlend(submission.spec.material.blendMode)
+                val radius = submission.spec.renderRadius
+                if (abs(submission.center.x - viewCenterX) > halfVisW + radius ||
+                    abs(submission.center.y - viewCenterY) > halfVisH + radius
+                ) {
+                    continue
+                }
+                val blendMode = submission.spec.material.blendMode
+                if (blendMode != activeBlend) {
+                    applyBlend(blendMode)
+                    activeBlend = blendMode
+                }
                 val program = programCache.programFor(submission.spec.program)
-                GL20.glUseProgram(program)
-                ShaderCompatibility.uploadClip(program, clip)
+                if (program != activeProgram) {
+                    ShaderGlState.useProgram(program)
+                    ShaderCompatibility.uploadClip(program, clip)
+                    activeProgram = program
+                }
                 uploadUniforms(program, submission)
                 renderTexturedGeometry(program, submission)
             }
@@ -78,9 +100,10 @@ class ShaderLayerPlugin(private val queue: ShaderRenderQueue) : BaseCombatLayere
     }
 
     private fun uploadUniforms(program: Int, submission: ShaderSubmission) {
-        GL20.glUniform1f(GL20.glGetUniformLocation(program, "u_time"), submission.ageSeconds)
+        GL20.glUniform1f(ShaderCompatibility.uniformLocation(program, "u_time"), submission.ageSeconds)
         for ((key, value) in submission.uniforms.values) {
-            val location = GL20.glGetUniformLocation(program, "u_$key")
+            val uniformName = uniformNameCache.getOrPut(key) { "u_$key" }
+            val location = ShaderCompatibility.uniformLocation(program, uniformName)
             when (value) {
                 is ShaderUniformValue.FloatValue -> GL20.glUniform1f(location, value.value)
                 is ShaderUniformValue.Vec2 -> GL20.glUniform2f(location, value.x, value.y)
@@ -98,23 +121,31 @@ class ShaderLayerPlugin(private val queue: ShaderRenderQueue) : BaseCombatLayere
             renderGeometry(submission)
             return
         }
-        val textureId = textureCache.textureIdFor(texture.path) ?: return
-        val activeUnit = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE)
-        GL13.glActiveTexture(GL13.GL_TEXTURE0)
-        val binding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D)
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, textureId)
-        val wrapS = GL11.glGetTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S)
-        val wrapT = GL11.glGetTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T)
+        val cached = textureCache.textureFor(texture.path) ?: return
+        val targetWrapS = texture.wrapU.glValue()
+        val targetWrapT = texture.wrapV.glValue()
+        val restoreWrapS = targetWrapS != cached.originalWrapS
+        val restoreWrapT = targetWrapT != cached.originalWrapT
+        GL11.glPushAttrib(GL11.GL_TEXTURE_BIT)
         try {
-            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, texture.wrapU.glValue())
-            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, texture.wrapV.glValue())
-            GL20.glUniform1i(GL20.glGetUniformLocation(program, "u_texture"), 0)
+            GL13.glActiveTexture(GL13.GL_TEXTURE0)
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, cached.textureId)
+            if (restoreWrapS) {
+                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, targetWrapS)
+            }
+            if (restoreWrapT) {
+                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, targetWrapT)
+            }
+            GL20.glUniform1i(ShaderCompatibility.uniformLocation(program, "u_texture"), 0)
             renderGeometry(submission)
         } finally {
-            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, wrapS)
-            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, wrapT)
-            GL11.glBindTexture(GL11.GL_TEXTURE_2D, binding)
-            GL13.glActiveTexture(activeUnit)
+            if (restoreWrapS) {
+                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, cached.originalWrapS)
+            }
+            if (restoreWrapT) {
+                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, cached.originalWrapT)
+            }
+            GL11.glPopAttrib()
         }
     }
 
@@ -126,6 +157,7 @@ class ShaderLayerPlugin(private val queue: ShaderRenderQueue) : BaseCombatLayere
     private fun renderGeometry(submission: ShaderSubmission) {
         when (val geometry = submission.spec.geometry) {
             is ShaderGeometrySpec.WorldQuad -> renderWorldQuad(submission, geometry)
+            is ShaderGeometrySpec.OrientedQuad -> renderOrientedQuad(submission, geometry)
         }
     }
 
@@ -133,6 +165,17 @@ class ShaderLayerPlugin(private val queue: ShaderRenderQueue) : BaseCombatLayere
         val center = submission.center
         val extent = geometry.halfExtentWorld
         quadRenderer.draw(center.x - extent, center.y - extent, extent * 2f, extent * 2f)
+    }
+
+    private fun renderOrientedQuad(submission: ShaderSubmission, geometry: ShaderGeometrySpec.OrientedQuad) {
+        val center = submission.center
+        quadRenderer.drawOriented(
+            center.x,
+            center.y,
+            geometry.halfWidthWorld,
+            geometry.halfHeightWorld,
+            submission.facing,
+        )
     }
 
     companion object {

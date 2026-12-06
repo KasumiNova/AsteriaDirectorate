@@ -125,8 +125,7 @@
       "mount": "TURRET",
       "arc": 0,
       "angle": 0,
-      "locations": [0, 0],
-      "renderOrderMod": 3
+      "locations": [0, 0]
     },
     {
       "id": "LB 1",
@@ -194,145 +193,57 @@
     {
       "location": [-54.5, -125],
       "length": 60,
-      "width": 15,
+      "width": 18.75,
       "angle": -130,
       "contrailSize": 30,
-      "style": "ASTD_LENS"
-    },
-    {
-      "location": [-51.5, -127.5],
-      "length": 33,
-      "width": 6,
-      "angle": -130,
-      "contrailSize": 17,
-      "style": "ASTD_LENS"
-    },
-    {
-      "location": [-57.5, -122.5],
-      "length": 33,
-      "width": 6,
-      "angle": -130,
-      "contrailSize": 17,
       "style": "ASTD_LENS"
     },
     {
       "location": [-77.5, -9.5],
       "length": 80,
-      "width": 15,
+      "width": 18.75,
       "angle": 180,
       "contrailSize": 30,
-      "style": "ASTD_LENS"
-    },
-    {
-      "location": [-77.5, -13.5],
-      "length": 44,
-      "width": 6,
-      "angle": 180,
-      "contrailSize": 17,
-      "style": "ASTD_LENS"
-    },
-    {
-      "location": [-77.5, -5.5],
-      "length": 44,
-      "width": 6,
-      "angle": 180,
-      "contrailSize": 17,
       "style": "ASTD_LENS"
     },
     {
       "location": [-119.5, 34.5],
       "length": 60,
-      "width": 15,
+      "width": 18.75,
       "angle": 180,
       "contrailSize": 30,
-      "style": "ASTD_LENS"
-    },
-    {
-      "location": [-119.5, 38.5],
-      "length": 33,
-      "width": 6,
-      "angle": 180,
-      "contrailSize": 17,
       "style": "ASTD_LENS"
     },
     {
       "location": [24, 141.5],
       "length": 60,
-      "width": 15,
+      "width": 18.75,
       "angle": 110,
       "contrailSize": 30,
-      "style": "ASTD_LENS"
-    },
-    {
-      "location": [28, 143],
-      "length": 33,
-      "width": 6,
-      "angle": 110,
-      "contrailSize": 17,
       "style": "ASTD_LENS"
     },
     {
       "location": [-84.5, -79.5],
       "length": 60,
-      "width": 15,
+      "width": 18.75,
       "angle": 180,
       "contrailSize": 30,
-      "style": "ASTD_LENS"
-    },
-    {
-      "location": [-84.5, -83.5],
-      "length": 33,
-      "width": 6,
-      "angle": 180,
-      "contrailSize": 17,
-      "style": "ASTD_LENS"
-    },
-    {
-      "location": [-84.5, -75.5],
-      "length": 33,
-      "width": 6,
-      "angle": 180,
-      "contrailSize": 17,
       "style": "ASTD_LENS"
     },
     {
       "location": [-27, 149.5],
       "length": 60,
-      "width": 15,
+      "width": 18.75,
       "angle": 120,
       "contrailSize": 30,
-      "style": "ASTD_LENS"
-    },
-    {
-      "location": [-30.5, 147.5],
-      "length": 33,
-      "width": 6,
-      "angle": 120,
-      "contrailSize": 17,
-      "style": "ASTD_LENS"
-    },
-    {
-      "location": [-23.5, 151.5],
-      "length": 33,
-      "width": 6,
-      "angle": 120,
-      "contrailSize": 17,
       "style": "ASTD_LENS"
     },
     {
       "location": [-79, 98],
       "length": 60,
-      "width": 15,
+      "width": 18.75,
       "angle": 130,
       "contrailSize": 30,
-      "style": "ASTD_LENS"
-    },
-    {
-      "location": [-76, 100.5],
-      "length": 33,
-      "width": 6,
-      "angle": 130,
-      "contrailSize": 17,
       "style": "ASTD_LENS"
     }
   ],

@@ -1,13 +1,20 @@
 package cn.kasuminova.astd.renderer.shader.runtime
 
 import com.fs.starfarer.api.Global
+import org.lwjgl.opengl.GL11
+
+internal data class CachedShaderTexture(
+    val textureId: Int,
+    val originalWrapS: Int,
+    val originalWrapT: Int,
+)
 
 internal class ShaderTextureCache {
-    private val textureIds = HashMap<String, Int>()
+    private val textures = HashMap<String, CachedShaderTexture>()
     private val warnedPaths = HashSet<String>()
 
-    fun textureIdFor(path: String): Int? {
-        textureIds[path]?.let { return it }
+    fun textureFor(path: String): CachedShaderTexture? {
+        textures[path]?.let { return it }
         val sprite = Global.getSettings().getSprite(path)
         if (sprite == null || sprite.textureId == 0) {
             if (warnedPaths.add(path)) {
@@ -21,12 +28,25 @@ internal class ShaderTextureCache {
                     "Repeat 采样会带入补齐区域（path=$path）",
             )
         }
-        textureIds[path] = sprite.textureId
-        return sprite.textureId
+        val textureId = sprite.textureId
+        val wrapS: Int
+        val wrapT: Int
+        // 仅在首次缓存时读取该纹理的原始 wrap 参数，后续热路径直接内存复原。
+        GL11.glPushAttrib(GL11.GL_TEXTURE_BIT)
+        try {
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, textureId)
+            wrapS = GL11.glGetTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S)
+            wrapT = GL11.glGetTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T)
+        } finally {
+            GL11.glPopAttrib()
+        }
+        val cached = CachedShaderTexture(textureId, wrapS, wrapT)
+        textures[path] = cached
+        return cached
     }
 
     fun clear() {
-        textureIds.clear()
+        textures.clear()
         warnedPaths.clear()
     }
 

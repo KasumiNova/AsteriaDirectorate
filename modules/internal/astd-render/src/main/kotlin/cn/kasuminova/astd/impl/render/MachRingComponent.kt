@@ -30,7 +30,7 @@ class MachRingComponent(
     private var poolFailureWarned = false
 
     override fun advanceSelf(ctx: RenderContext, amount: Float) {
-        if (ctx.frame.phase != RenderPhase.Active) return
+        if (ctx.frame.phase != RenderPhase.Active || ctx.frame.intensity < 0.95f) return
         accumulator += amount
         if (accumulator < spec.interval) return
         accumulator = 0f
@@ -40,7 +40,7 @@ class MachRingComponent(
     private fun emit(ctx: RenderContext) {
         val engine = ctx.engine ?: return
         val frame = ctx.frame
-        val lifetime = spec.lifetime
+        val lifetime = spec.lifetime.coerceAtLeast(0.001f)
         val scaleX = spec.halfSize * spec.growthStart
         val speed = MathUtils.getRandomNumberInRange(spec.speedMin, spec.speedMax)
         val vel = MathUtils.getPointOnCircumference(Vector2f(), speed, frame.facing)

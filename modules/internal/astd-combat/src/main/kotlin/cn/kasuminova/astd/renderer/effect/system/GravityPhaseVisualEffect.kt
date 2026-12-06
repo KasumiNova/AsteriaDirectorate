@@ -19,9 +19,11 @@ import org.boxutil.manager.ShaderCore
 import org.boxutil.manager.TextureManager
 import org.boxutil.util.ShaderUtil
 import org.lwjgl.opengl.GL11
+import org.lwjgl.opengl.GL12
 import org.lwjgl.util.vector.Vector2f
 import java.awt.Color
 import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -110,17 +112,22 @@ internal object GravityPhaseVisualEffect {
         val outH = sdf[2]
 
         try {
-            val sdfBuf = ByteBuffer.allocateDirect(outW * outH)
-            GL11.glBindTexture(GL11.GL_TEXTURE_2D, sdf[0])
-            GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, 1)
-            GL11.glGetTexImage(GL11.GL_TEXTURE_2D, 0, GL11.GL_RED, GL11.GL_UNSIGNED_BYTE, sdfBuf)
-            GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, 4)
-            GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0)
+            val pixelCount = outW * outH
+            // 使用 GL_RGBA 读回 R 通道以保证 4 字节对齐并兼容 FastRender TextureReadManager。
+            val sdfBuf = ByteBuffer.allocateDirect(pixelCount * 4).order(ByteOrder.nativeOrder())
+            GL11.glPushAttrib(GL11.GL_TEXTURE_BIT)
+            try {
+                GL11.glBindTexture(GL11.GL_TEXTURE_2D, sdf[0])
+                GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, 4)
+                GL11.glGetTexImage(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, sdfBuf)
+            } finally {
+                GL11.glPopAttrib()
+            }
 
             var litPixels = 0
-            val outBuf = ByteBuffer.allocateDirect(outW * outH * 4)
-            for (i in 0 until outW * outH) {
-                val sdfValue = (sdfBuf.get(i).toInt() and 0xFF) / 255f
+            val outBuf = ByteBuffer.allocateDirect(pixelCount * 4).order(ByteOrder.nativeOrder())
+            for (i in 0 until pixelCount) {
+                val sdfValue = (sdfBuf.get(i * 4).toInt() and 0xFF) / 255f
                 val alpha = if (sdfValue > 0.5f) {
                     val outside = ((sdfValue - 0.5f) * 2f).coerceIn(0f, 1f)
                     ((1f - outside) * (1f - outside) * 255f).roundToInt().coerceIn(0, 255)
@@ -144,20 +151,22 @@ internal object GravityPhaseVisualEffect {
                 log.warn("[ASTD] 引力相位视觉：描边纹理 glGenTextures 失败（hull=$hullId）")
                 return null
             }
+            GL11.glPushAttrib(GL11.GL_TEXTURE_BIT)
             try {
                 GL11.glBindTexture(GL11.GL_TEXTURE_2D, outlineTex)
                 GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR)
                 GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR)
-                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL11.GL_CLAMP)
-                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL11.GL_CLAMP)
+                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE)
+                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE)
                 GL11.glTexImage2D(
                     GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, outW, outH, 0,
                     GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, outBuf,
                 )
-                GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0)
             } catch (t: Throwable) {
                 GL11.glDeleteTextures(outlineTex)
                 throw t
+            } finally {
+                GL11.glPopAttrib()
             }
             log.info(
                 "[ASTD] 引力相位视觉：描边纹理已生成 hull=$hullId 尺寸=${outW}x${outH} " +
