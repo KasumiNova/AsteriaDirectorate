@@ -24,18 +24,26 @@ class ASTDProjectileTrailTracker(
         it.isPassThroughFighters || it.isPassThroughMissiles
     } == true
 
+    private var draining: Boolean = false
+    private var drainElapsedSeconds: Float = 0f
+
     override fun advance(amount: Float, elapsedTime: Float, callback: StaticTrailTracker.Result) {
         if (callback.isExpired) return
-        if (shouldDestroyTrail(
-                inPlay = engine.isEntityInPlay(projectile),
-                wasRemoved = projectile.wasRemoved(),
-                isExpired = projectile.isExpired,
-                didDamage = projectile.didDamage(),
-                canPassThrough = canPassThrough,
-                isFading = projectile.isFading,
-            )
-        ) {
-            callback.destroy()
+        if (!draining) {
+            if (shouldDestroyTrail(
+                    inPlay = engine.isEntityInPlay(projectile),
+                    wasRemoved = projectile.wasRemoved(),
+                    isExpired = projectile.isExpired,
+                    didDamage = projectile.didDamage(),
+                    canPassThrough = canPassThrough,
+                    isFading = projectile.isFading,
+                )
+            ) {
+                draining = true
+            }
+        }
+        if (draining) {
+            advanceDraining(amount, callback)
             return
         }
         val nodeAlpha = resolveTrailNodeAlpha(
@@ -43,7 +51,8 @@ class ASTDProjectileTrailTracker(
             brightness = projectile.brightness,
         )
         if (nodeAlpha <= MIN_ALIVE_ALPHA) {
-            callback.destroy()
+            draining = true
+            advanceDraining(amount, callback)
             return
         }
         val facingRad = Math.toRadians(projectile.facing.toDouble())
@@ -52,7 +61,7 @@ class ASTDProjectileTrailTracker(
             facingRad = facingRad,
             forwardOffset = headLead - recede,
         )
-        if (callback.isNotRecommendedRecordsCurrent(anchor)) {
+        if (!anchor.x.isFinite() || !anchor.y.isFinite() || callback.isNotRecommendedRecordsCurrent(anchor)) {
             callback.pauseOnce()
             return
         }
@@ -61,11 +70,44 @@ class ASTDProjectileTrailTracker(
         callback.setCurrentAlpha(nodeAlpha)
     }
 
+    /**
+     * 规避 BoxUtil 1.6.3 槽位复用未重置内部计数的问题：
+     * 通过 pauseOnce() 等待 BoxUtil framePass() 倒计时归零并清零 totalNode/nextNodePtr/shouldLoopWrite
+     * （同时触发 callback.idleReset() 将 previousRecordsLocation.x 置为 NaN），随后再立即销毁归还槽位。
+     */
+    private fun advanceDraining(amount: Float, callback: StaticTrailTracker.Result) {
+        if (amount.isFinite() && amount > 0f) {
+            drainElapsedSeconds += amount
+        }
+        val prevX = callback.previousRecordsLocation?.x ?: Float.NaN
+        when (resolveTrailDrainAction(prevX, drainElapsedSeconds, MAX_DRAIN_WAIT_SECONDS)) {
+            TrailDrainAction.DESTROY_IMMEDIATE -> callback.destroyImmediate()
+            TrailDrainAction.PAUSE_AND_WAIT_IDLE_RESET -> callback.pauseOnce()
+        }
+    }
+
     companion object {
         const val RECEDE_OF_LENGTH = 0.20f
         const val MIN_ALIVE_ALPHA = 0.01f
+        const val MAX_DRAIN_WAIT_SECONDS = StaticTrailDataFactory.MAX_TOTAL_DURATION + 2f
     }
 }
+
+internal enum class TrailDrainAction {
+    PAUSE_AND_WAIT_IDLE_RESET,
+    DESTROY_IMMEDIATE,
+}
+
+internal fun resolveTrailDrainAction(
+    previousRecordX: Float,
+    drainElapsedSeconds: Float,
+    maxDrainWaitSeconds: Float,
+): TrailDrainAction =
+    if (previousRecordX.isNaN() || drainElapsedSeconds >= maxDrainWaitSeconds) {
+        TrailDrainAction.DESTROY_IMMEDIATE
+    } else {
+        TrailDrainAction.PAUSE_AND_WAIT_IDLE_RESET
+    }
 
 internal fun shouldDestroyTrail(
     inPlay: Boolean,
