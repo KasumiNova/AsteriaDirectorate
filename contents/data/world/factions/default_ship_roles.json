@@ -1,0 +1,66 @@
+{
+    "combatSmallForSmallFleet": {
+        "astd_lh_001_Standard": 5,
+        "astd_lh_001_Missile": 5,
+        "astd_lh_002_Standard": 10,
+        "astd_xc_104_Standard": 10
+    },
+    "combatSmall": {
+        "astd_lh_001_Standard": 5,
+        "astd_lh_001_Missile": 5,
+        "astd_lh_002_Standard": 10,
+        "astd_xc_104_Standard": 10
+    },
+    "combatMedium": {
+        "astd_xc_103_Standard": 4,
+        "astd_xc_103_Combat": 3,
+        "astd_xc_103_Suppression": 3,
+        "astd_zw_101_Standard": 5
+    },
+    "combatLarge": {
+        "astd_xc_101_Standard": 4,
+        "astd_xc_101_Combat": 3,
+        "astd_xc_101_Ranged": 3,
+        "astd_xc_105_Standard": 4,
+        "astd_xc_105_Ranged": 3,
+        "astd_xc_105_Strike": 3
+    },
+    "combatCapital": {
+        "astd_xc_102_Standard": 4,
+        "astd_xc_102_Combat": 3,
+        "astd_xc_102_Ranged": 3,
+        "astd_zw_102_Hybrid": 4,
+        "astd_zw_102_Fighter": 3,
+        "astd_zw_102_Bomber": 3
+    },
+    "phaseMedium": {
+        "astd_zw_101_Standard": 10,
+        "astd_zw_103_Standard": 3,
+        "astd_zw_103_Strike": 3,
+        "astd_zw_103_Combat": 2,
+        "astd_zw_103_Paralysis": 2
+    },
+    "carrierSmall": {
+        "astd_zw_103_Standard": 3,
+        "astd_zw_103_Strike": 3,
+        "astd_zw_103_Combat": 2,
+        "astd_zw_103_Paralysis": 2
+    },
+    "carrierLarge": {
+        "astd_zw_102_Hybrid": 4,
+        "astd_zw_102_Fighter": 3,
+        "astd_zw_102_Bomber": 3
+    },
+    "fastAttack": {
+        "astd_xc_104_Standard": 10
+    },
+    "escortSmall": {
+        "astd_lh_001_Standard": 5,
+        "astd_lh_001_Missile": 5,
+        "astd_lh_002_Standard": 10
+    },
+    "escortMedium": {
+        "astd_xc_103_Standard": 5,
+        "astd_xc_103_Combat": 5
+    }
+}
