@@ -518,7 +518,7 @@ object Wpn_astd_seven_stars : WeaponDataEntry(), SsProjProjectileOutputs {
     override val flightTime: Double = 6.0
     override val aiHints: Set<AiHint> = setOf(AiHint.PD)
 
-    override val tags: String = "pd19, energy20, no_drop, no_drop_salvage, restricted, codex_unlockable"
+    override val tags: String = "pd19, energy20, no_drop_salvage, restricted, codex_unlockable"
     override val groupTag: String = "astd"
     override val tech: String = "菀星设计局-星坠"
     override val primaryRoleStr: String = SsI18n.t("weapon.$id.primaryRoleStr")
@@ -1027,7 +1027,7 @@ object Wpn_astd_piercing_lance : WeaponDataEntry(), SsProjProjectileOutputs {
 
     override val projSpeed: Int = 3000
 
-    override val tags: String = "energy20, LR, no_drop, no_drop_salvage, restricted, codex_unlockable"
+    override val tags: String = "energy20, LR, no_drop_salvage, restricted, codex_unlockable"
     override val groupTag: String = "astd"
     override val tech: String = "菀星设计局-星坠"
     override val primaryRoleStr: String = SsI18n.t("weapon.$id.primaryRoleStr")
@@ -1123,7 +1123,7 @@ object Wpn_astd_cuifeng_torpedo : WeaponDataEntry(), SsProjMissileOutputs {
     override val trackingStr: String = "优秀"
     override val speedStr: String = "极快"
 
-    override val tags: String = "missile8, strike9, no_drop, no_drop_salvage, restricted, codex_unlockable"
+    override val tags: String = "missile8, strike9, no_drop_salvage, restricted, codex_unlockable"
     override val groupTag: String = "astd"
     override val tech: String = "菀星设计局-星坠"
     override val primaryRoleStr: String = SsI18n.t("weapon.$id.primaryRoleStr")
@@ -1167,7 +1167,7 @@ object Wpn_astd_cuifeng_launcher : WeaponDataEntry() {
     override val trackingStr: String = "优秀"
     override val speedStr: String = "极快"
 
-    override val tags: String = "missile12, strike13, no_drop, no_drop_salvage, restricted, codex_unlockable"
+    override val tags: String = "missile12, strike13, no_drop_salvage, restricted, codex_unlockable"
     override val groupTag: String = "astd"
     override val tech: String = "菀星设计局-星坠"
     override val primaryRoleStr: String = SsI18n.t("weapon.$id.primaryRoleStr")

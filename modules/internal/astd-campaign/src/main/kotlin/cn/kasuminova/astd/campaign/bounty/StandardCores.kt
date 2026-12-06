@@ -23,8 +23,6 @@ object StandardCores {
         "astd_wanxing_core_v3",
     )
 
-    const val ESCORT_DROP_CHANCE: Float = 0.5f
-
     enum class Tier(
         val commodityId: String,
         val portrait: String,
@@ -101,23 +99,6 @@ object StandardCores {
         return List(shipCount) { index ->
             if (index == 0) flagship else escortTier(threatTier, rnd).commodityId
         }
-    }
-
-    fun rollCoreLoot(installedCoreIds: List<String>, seed: Long): Map<String, Int> {
-        val rnd = Random(seed)
-        val loot = LinkedHashMap<String, Int>()
-        var firstDroppableId: String? = null
-        installedCoreIds.forEachIndexed { index, id ->
-            if (!isCoreDroppable(id)) return@forEachIndexed
-            if (firstDroppableId == null) firstDroppableId = id
-            if (index == 0 || rnd.nextFloat() < ESCORT_DROP_CHANCE) {
-                loot.merge(id, 1, Int::plus)
-            }
-        }
-        if (loot.isEmpty()) {
-            firstDroppableId?.let { loot[it] = 1 }
-        }
-        return loot
     }
 
     fun patchChatterBinding(sector: SectorAPI) {

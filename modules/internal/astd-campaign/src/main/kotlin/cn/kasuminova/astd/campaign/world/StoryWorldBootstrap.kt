@@ -1,7 +1,7 @@
 package cn.kasuminova.astd.campaign.world
 
-import cn.kasuminova.astd.campaign.bounty.BountyCoreLootScript
 import cn.kasuminova.astd.campaign.bounty.BountyFleetTuneScript
+import cn.kasuminova.astd.campaign.bounty.BountyLootListener
 import cn.kasuminova.astd.campaign.bounty.StandardCoreCampaignPlugin
 import cn.kasuminova.astd.campaign.bounty.StandardCores
 import cn.kasuminova.astd.campaign.world.StoryWorldBootstrap.onGameLoad
@@ -26,7 +26,7 @@ object StoryWorldBootstrap {
 
         sector.addTransientScript(EventHorizonShieldScript())
         sector.addTransientScript(BountyFleetTuneScript())
-        sector.addTransientScript(BountyCoreLootScript())
+        sector.addTransientListener(BountyLootListener())
         sector.addTransientScript(StorySystemRevealScript())
 
         if (!sector.memoryWithoutUpdate.getBoolean(StandardCoreCampaignPlugin.MEMORY_PLUGIN_ADDED)) {

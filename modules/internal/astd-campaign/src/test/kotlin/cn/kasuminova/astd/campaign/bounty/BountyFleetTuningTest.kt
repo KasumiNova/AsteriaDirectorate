@@ -367,28 +367,6 @@ class BountyFleetTuningTest {
     }
 
     @Test
-    fun `核心打捞扩展覆盖原版与 SMS 核心且 omega 不可掉`() {
-        assertTrue(StandardCores.isCoreDroppable("alpha_core"))
-        assertTrue(StandardCores.isCoreDroppable("beta_core"))
-        assertTrue(StandardCores.isCoreDroppable("gamma_core"))
-        assertTrue(StandardCores.isCoreDroppable("sms_alpha_pseudocore"))
-        assertTrue(StandardCores.isCoreDroppable("sms_fractured_gamma_core"))
-        assertFalse(StandardCores.isCoreDroppable("omega_core"))
-        assertFalse(StandardCores.isCoreDroppable(StandardCores.Tier.O.commodityId))
-
-        val installed = listOf(
-            "alpha_core", "astd_ai_core_b", "sms_gamma_pseudocore", "omega_core",
-        )
-        for (seed in 0L until 64L) {
-            val loot = StandardCores.rollCoreLoot(installed, seed)
-            assertTrue("omega_core" !in loot.keys, "omega 不得入打捞池：$loot")
-            assertEquals("alpha_core", loot.keys.first(), "旗舰核心保底必掉：$loot")
-            assertTrue(loot.keys.all { it in installed }, "掉落越出实际装舰：$loot")
-            assertTrue(loot.values.sum() >= 1, "至少一枚承诺被破坏：$loot")
-        }
-    }
-
-    @Test
     fun `舰级排序档位单调且护卫舰垫底`() {
         assertTrue(
             BountyFleetTunerImpl.sizeRank(ShipAPI.HullSize.CAPITAL_SHIP) <

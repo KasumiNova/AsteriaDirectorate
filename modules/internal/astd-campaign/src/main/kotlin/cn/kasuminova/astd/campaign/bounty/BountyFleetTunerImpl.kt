@@ -47,7 +47,6 @@ class BountyFleetTunerImpl(
         val memory = fleet.memoryWithoutUpdate
         val tunedVersion = when {
             memory.contains(TUNE_VERSION_MEMKEY) -> memory.getInt(TUNE_VERSION_MEMKEY)
-            // 初版调谐只有 boolean 标记，视作版本 1
             memory.getBoolean(TUNED_MEMKEY) -> LEGACY_TUNE_VERSION
             else -> 0
         }
@@ -56,8 +55,6 @@ class BountyFleetTunerImpl(
         val bountyKey = bountyKeyOf(fleet)
         val poolConfig = BountyPoolConfig.forBountyKey(bountyKey)
         val fillToFleetCap = bountySettings.fillToFleetCap
-        // 版本 0 既可能是新生成舰队（裁校幂等，配额内全保留），也可能是调谐器引入前生成的历史舰队
-        // （旧 minFP/scaling 配置随机补强出的超编混编），统一裁校后再补齐，两种来源最终口径一致
         reconcilePresetComposition(fleet, bountyKey)
         refreshVariants(fleet)
         replaceExcludedEscorts(fleet)
@@ -80,12 +77,6 @@ class BountyFleetTunerImpl(
         )
     }
 
-    /**
-     * 组成裁校：模组更新下调预设规模后，已生成舰队（含未接取）不会自动跟随新预设；
-     * 调谐器引入前生成的历史舰队（无版本标记）同样是旧配置随机补强的产物。
-     * 以悬赏 spec 的预设变体配额为准保留成员（旗舰恒保留），配额外的混编/补强成员全部清退，
-     * 由后续补齐阶段按现行规则重抽，最终规模与新生成舰队口径一致。
-     */
     private fun reconcilePresetComposition(fleet: CampaignFleetAPI, bountyKey: String?) {
         val spec = bountyKey?.let { MagicBountyLoader.getBountyData(it) }
         if (spec == null) {
@@ -164,12 +155,6 @@ class BountyFleetTunerImpl(
         return BountyPoolConfig.ASTD_POOLS[size].orEmpty()
     }
 
-    /**
-     * 发现全部 ASTD 生产装配，使每个装配都有机会出现在赏金舰队中。
-     *
-     * 只收 goalVariant 的 STOCK 装配，跳过唯一舰（astd_unique）与发布范围外舰体，
-     * 与 [isEscortExcludedHull] 口径保持一致。
-     */
     private fun discoverAstdPools(): Map<ShipAPI.HullSize, List<String>> {
         val settings = Global.getSettings()
         val pools = mutableMapOf<ShipAPI.HullSize, MutableList<String>>()
@@ -308,6 +293,7 @@ class BountyFleetTunerImpl(
         }
         val cloned = variant.clone()
         cloned.addTag(Tags.TAG_NO_AUTOFIT)
+        cloned.addTag(Tags.VARIANT_CONSISTENT_WEAPON_DROPS)
         val member = Global.getFactory().createFleetMember(FleetMemberType.SHIP, cloned)
         fleet.fleetData.addFleetMember(member)
         member.repairTracker.cr = member.repairTracker.maxCR
@@ -368,7 +354,6 @@ class BountyFleetTunerImpl(
                     val officer = createCoreOfficer(coreId, member)
                     if (officer != null) member.captain = officer
                 }
-                Global.getSector().memoryWithoutUpdate.set(CORES_MEMKEY_PREFIX + bountyKey, ArrayList(plan))
             }
         }
 
@@ -468,6 +453,7 @@ class BountyFleetTunerImpl(
             val cloned = (stock ?: current).clone()
             current.tags.forEach { cloned.addTag(it) }
             cloned.addTag(Tags.TAG_NO_AUTOFIT)
+            cloned.addTag(Tags.VARIANT_CONSISTENT_WEAPON_DROPS)
             cloned.setOriginalVariant(if (stock != null) stockId else current.originalVariant)
             member.setVariant(cloned, false, false)
         }
@@ -653,15 +639,12 @@ class BountyFleetTunerImpl(
         const val TUNED_MEMKEY: String = "\$astd_bounty_tuned"
         const val TUNE_VERSION_MEMKEY: String = "\$astd_bounty_tune_version"
 
-        /** 调谐规则版本：1 = 初版（仅有 TUNED_MEMKEY 布尔标记）；2 = 目标定位互斥/相位实盾过滤 + 预设组成迁移；3 = minFP 对齐预设总 FP（裁掉 MagicLib 阶段随机补强）；4 = 关闭 MagicLib 玩家舰队规模缩放 + originalVariant 回填/名称指纹回溯修复迁移断链；5 = 组成裁校覆盖版本 0（调谐器引入前生成的历史舰队不再跳过裁校直接补强翻倍）。调谐规则再变动时递增。 */
-        const val CURRENT_TUNE_VERSION: Int = 5
+        const val CURRENT_TUNE_VERSION: Int = 6
         const val LEGACY_TUNE_VERSION: Int = 1
         const val ASTD_FACTION_ID: String = "asteria_directorate"
         const val ASTD_HULL_PREFIX: String = "astd_"
 
         const val MAX_PICK_ATTEMPTS: Int = 200
-
-        const val CORES_MEMKEY_PREFIX: String = "\$astd_bounty_cores_"
 
         const val UNIQUE_HULL_TAG: String = "astd_unique"
 

@@ -320,7 +320,7 @@ object Wpn_astd_annihilation_vortex : WeaponDataEntry() {
     override val beamSpeed: Int = 10000
     override val projSpeed: Int = 0
 
-    override val tags: String = "energy20, beam18, LR, no_drop, no_drop_salvage, restricted, codex_unlockable"
+    override val tags: String = "energy20, beam18, LR, no_drop_salvage, restricted, codex_unlockable"
     override val groupTag: String = "astd"
     override val tech: String = "菀星设计局-紫菀"
     override val primaryRoleStr: String = SsI18n.t("weapon.$id.primaryRoleStr")
@@ -362,7 +362,7 @@ object Wpn_astd_stellar_mrm_launcher : WeaponDataEntry(), SsProjMissileOutputs {
     override val trackingStr: String = "优秀"
     override val speedStr: String = "快"
 
-    override val tags: String = "pd6, missile7, no_drop, no_drop_salvage, restricted, codex_unlockable"
+    override val tags: String = "pd6, missile7, no_drop_salvage, restricted, codex_unlockable"
     override val groupTag: String = "astd"
     override val tech: String = "菀星设计局-紫菀"
     override val primaryRoleStr: String = SsI18n.t("weapon.$id.primaryRoleStr")
@@ -429,7 +429,7 @@ object Wpn_astd_stellar_mrm_pod : WeaponDataEntry(), SsProjMissileOutputs {
     override val trackingStr: String = "优秀"
     override val speedStr: String = "快"
 
-    override val tags: String = "pd12, missile12, no_drop, no_drop_salvage, restricted, codex_unlockable"
+    override val tags: String = "pd12, missile12, no_drop_salvage, restricted, codex_unlockable"
     override val groupTag: String = "astd"
     override val tech: String = "菀星设计局-紫菀"
     override val primaryRoleStr: String = SsI18n.t("weapon.$id.primaryRoleStr")
@@ -704,7 +704,7 @@ object Wpn_astd_ice_shard_mirv : WeaponDataEntry(), SsProjMissileOutputs {
     override val trackingStr: String = "普通"
     override val speedStr: String = "普通"
 
-    override val tags: String = "missile7, strike8, no_drop, no_drop_salvage, restricted, codex_unlockable"
+    override val tags: String = "missile7, strike8, no_drop_salvage, restricted, codex_unlockable"
     override val groupTag: String = "astd"
     override val tech: String = "菀星设计局-紫菀"
     override val primaryRoleStr: String = SsI18n.t("weapon.$id.primaryRoleStr")
@@ -748,7 +748,7 @@ object Wpn_astd_ice_shard_mirv_pod : WeaponDataEntry() {
     override val trackingStr: String = "普通"
     override val speedStr: String = "普通"
 
-    override val tags: String = "missile12, strike9, no_drop, no_drop_salvage, restricted, codex_unlockable"
+    override val tags: String = "missile12, strike9, no_drop_salvage, restricted, codex_unlockable"
     override val groupTag: String = "astd"
     override val tech: String = "菀星设计局-紫菀"
     override val primaryRoleStr: String = SsI18n.t("weapon.$id.primaryRoleStr")
