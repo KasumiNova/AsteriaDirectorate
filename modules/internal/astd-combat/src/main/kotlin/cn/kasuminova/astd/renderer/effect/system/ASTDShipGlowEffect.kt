@@ -12,6 +12,13 @@ class ASTDShipGlowEffect : EveryFrameWeaponEffectPlugin {
     companion object {
         private const val XC001_BLOOM_WEAPON_ID = ASTDXc001HullModIds.WEAPON_LIGHTS_BLOOM
 
+        private val XC001_COLD_BLUE: Color = Xc001ColdPalette.lerpColor(
+            Xc001ColdPalette.coldFringe,
+            Color(255, 236, 228, 255),
+            0.22f,
+            255,
+        )
+
         private val log = AstdLog.logger
 
         private val warnedSites = HashSet<String>()
@@ -24,26 +31,15 @@ class ASTDShipGlowEffect : EveryFrameWeaponEffectPlugin {
     }
 
     override fun advance(amount: Float, engine: CombatEngineAPI, weapon: WeaponAPI) {
-        val weaponId = try {
-            weapon.spec?.weaponId
-        } catch (t: Throwable) {
-            warnOnce("weapon.spec", t)
-            null
-        } ?: return
+        val weaponId = weapon.spec?.weaponId ?: return
         if (!ShipGlowRenderer.isOverlayWeapon(weaponId)) return
-        if (!ShipGlowRenderer.isReady(engine)) return
+        if (!ShipGlowRenderer.isReady(engine)) {
+            ShipGlowRenderer.suppressBarrelForUiPreview(weapon)
+            return
+        }
 
-        // 原版每帧覆写 alphaMult，必须修改 color.alpha 才能隐藏装饰武器；共享颜色由 ShipGlowRenderer 恢复。
-        try {
-            ShipGlowRenderer.suppressVanillaWeaponSprites(weapon)
-        } catch (t: Throwable) {
-            warnOnce("sprite.color", t)
-        }
-        try {
-            weapon.animation?.alphaMult = 0f
-        } catch (t: Throwable) {
-            warnOnce("animation.alphaMult", t)
-        }
+        ShipGlowRenderer.suppressVanillaWeaponSprites(weapon)
+        weapon.animation?.alphaMult = 0f
 
         if (engine.isPaused) return
         try {
@@ -57,11 +53,4 @@ class ASTDShipGlowEffect : EveryFrameWeaponEffectPlugin {
         if (weaponId != XC001_BLOOM_WEAPON_ID) return Color.WHITE
         return XC001_COLD_BLUE
     }
-
-    private val XC001_COLD_BLUE: Color = Xc001ColdPalette.lerpColor(
-        Xc001ColdPalette.coldFringe,
-        Color(255, 236, 228, 255),
-        0.22f,
-        255,
-    )
 }

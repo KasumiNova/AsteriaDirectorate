@@ -9,9 +9,9 @@
     "renderHints": [
         "RENDER_ADDITIVE"
     ],
-    "turretSprite": "",
+    "turretSprite": "graphics/ships/astd_gravwell_interceptor_bloom.png",
     "turretUnderSprite": "graphics/ships/astd_gravwell_interceptor_bloom.png",
-    "hardpointSprite": "",
+    "hardpointSprite": "graphics/ships/astd_gravwell_interceptor_bloom.png",
     "hardpointUnderSprite": "graphics/ships/astd_gravwell_interceptor_bloom.png",
     "turretOffsets": [
         0,

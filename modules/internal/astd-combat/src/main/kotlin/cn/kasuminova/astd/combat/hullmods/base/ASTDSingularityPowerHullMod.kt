@@ -2,6 +2,7 @@ package cn.kasuminova.astd.combat.hullmods.base
 
 import cn.kasuminova.astd.api.difficulty.ScalingEntry
 import cn.kasuminova.astd.impl.difficulty.DifficultyTuningImpl
+import cn.kasuminova.astd.renderer.effect.system.ShipGlowRenderer
 import cn.kasuminova.astd.ui.dsl.HullmodTheme
 import cn.kasuminova.astd.ui.dsl.HullmodThemes
 import cn.kasuminova.astd.ui.dsl.HullmodTone
@@ -24,6 +25,10 @@ class ASTDSingularityPowerHullMod : BaseHullMod() {
             val config = ASTDDualModeRegistry.configForVariant(variant)
             if (config != null) variant.ensureDualModeSwitcherPresent(config)
         }
+    }
+
+    override fun applyEffectsAfterShipCreation(ship: ShipAPI, id: String) {
+        ShipGlowRenderer.suppressOverlayBarrelsForUi(ship)
     }
 
     override fun advanceInCombat(ship: ShipAPI, amount: Float) {
