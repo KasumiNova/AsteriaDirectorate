@@ -33,7 +33,7 @@ class ASTDShipGlowEffect : EveryFrameWeaponEffectPlugin {
     override fun advance(amount: Float, engine: CombatEngineAPI, weapon: WeaponAPI) {
         val weaponId = weapon.spec?.weaponId ?: return
         if (!ShipGlowRenderer.isOverlayWeapon(weaponId)) return
-        if (!ShipGlowRenderer.isReady(engine)) {
+        if (!ShipGlowRenderer.isActiveCombatShip(engine, weapon.ship)) {
             ShipGlowRenderer.suppressBarrelForUiPreview(weapon)
             return
         }
