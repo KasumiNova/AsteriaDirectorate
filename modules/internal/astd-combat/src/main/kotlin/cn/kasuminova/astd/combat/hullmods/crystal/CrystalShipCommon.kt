@@ -771,6 +771,10 @@ object CrystalProjectileMotion {
 class CrystalShipDecoEffect : EveryFrameWeaponEffectPlugin {
 
     override fun advance(amount: Float, engine: CombatEngineAPI, weapon: WeaponAPI) {
+        if (!ShipGlowRenderer.isReady(engine)) {
+            ShipGlowRenderer.suppressBarrelForUiPreview(weapon)
+            return
+        }
         ShipGlowRenderer.suppressVanillaWeaponSprites(weapon)
         weapon.animation?.alphaMult = 0f
 

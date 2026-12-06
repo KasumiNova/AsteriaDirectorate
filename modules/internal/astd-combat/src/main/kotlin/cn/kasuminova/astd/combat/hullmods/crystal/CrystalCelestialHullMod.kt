@@ -10,6 +10,7 @@ import cn.kasuminova.astd.ui.dsl.HullmodTone
 import cn.kasuminova.astd.ui.dsl.hl
 import cn.kasuminova.astd.ui.dsl.hullmodCard
 import cn.kasuminova.astd.ui.dsl.v
+import cn.kasuminova.astd.renderer.effect.system.ShipGlowRenderer
 import com.fs.starfarer.api.Global
 import com.fs.starfarer.api.characters.PersonAPI
 import com.fs.starfarer.api.combat.BaseHullMod
@@ -85,6 +86,7 @@ class CrystalCelestialHullMod : BaseHullMod() {
 
     override fun applyEffectsAfterShipCreation(ship: ShipAPI, id: String) {
         ship.isInvalidTransferCommandTarget = ship.owner != 0
+        ShipGlowRenderer.suppressOverlayBarrelsForUi(ship)
     }
 
     override fun advanceInCombat(ship: ShipAPI, amount: Float) {

@@ -13,20 +13,16 @@ import com.fs.starfarer.api.combat.CombatEngineAPI
 import com.fs.starfarer.api.combat.CombatEngineLayers
 import com.fs.starfarer.api.combat.ShipAPI
 import com.fs.starfarer.api.combat.WeaponAPI
-import com.fs.starfarer.api.graphics.SpriteAPI
 import com.fs.starfarer.api.input.InputEventAPI
 import org.boxutil.manager.TextureManager
 import org.lwjgl.util.vector.Vector2f
 import java.awt.Color
-import java.util.IdentityHashMap
 import kotlin.math.cos
 import kotlin.math.sin
 
 object ShipGlowRenderer {
 
     private const val ENGINE_KEY = "astd_ship_glow_renderer"
-
-    private const val MEMORY_RESTORE_SCRIPT_ADDED = "\$astd_ship_glow_restore_script_added"
 
     private const val OVERLAY_SPRITE_PREFIX = "graphics/ships/"
 
@@ -40,45 +36,32 @@ object ShipGlowRenderer {
 
     private val redVariantPaths = HashMap<String, String>()
 
-    // weapon.sprite 与 weapon.underSpriteAPI 均为规格级共享实例，战斗内修改的颜色会残留到装配界面，必须保存并在战役侧恢复。
-    private val suppressedSprites = IdentityHashMap<SpriteAPI, Color>()
+    fun suppressBarrelForUiPreview(weapon: WeaponAPI) {
+        WeaponSpriteHider.hideBarrelSprite(weapon)
+    }
 
-    private fun suppressVanillaSprite(sprite: SpriteAPI) {
-        suppressedSprites.getOrPut(sprite) { Color(sprite.color.red, sprite.color.green, sprite.color.blue, sprite.color.alpha) }
-        if (sprite.color.alpha != 0) {
-            sprite.color = Color(sprite.color.red, sprite.color.green, sprite.color.blue, 0)
+    fun suppressOverlayBarrelsForUi(ship: ShipAPI) {
+        for (weapon in ship.allWeapons) {
+            val weaponId = weapon.spec?.weaponId ?: continue
+            if (weaponId in overlaySpritePaths) {
+                WeaponSpriteHider.hideBarrelSprite(weapon)
+            }
         }
     }
 
     fun suppressVanillaWeaponSprites(weapon: WeaponAPI) {
-        weapon.sprite?.let(::suppressVanillaSprite)
-        weapon.underSpriteAPI?.let(::suppressVanillaSprite)
-    }
-
-    fun restoreSuppressedSprites() {
-        if (suppressedSprites.isEmpty()) return
-        for ((sprite, color) in suppressedSprites) {
-            try {
-                sprite.color = color
-            } catch (t: Throwable) {
-                log.warn("[ASTD] 舰船覆盖发光层渲染器：贴图颜色恢复异常", t)
-            }
-        }
-        suppressedSprites.clear()
+        WeaponSpriteHider.hideAllSprites(weapon)
     }
 
     fun ensureRestoreScriptRegistered() {
-        val sector = Global.getSector() ?: return
-        val mem = sector.memoryWithoutUpdate
-        if (mem.getBoolean(MEMORY_RESTORE_SCRIPT_ADDED)) return
-        sector.addScript(SpriteRestoreScript())
-        mem.set(MEMORY_RESTORE_SCRIPT_ADDED, true)
+        // 逐实例替换底层精灵引用后不再污染共享 Sprite，无需向新存档注册恢复脚本；
+        // 保留下方 SpriteRestoreScript 类用于旧存档反序列化并自动卸载。
     }
 
     class SpriteRestoreScript : EveryFrameScript {
-        override fun isDone(): Boolean = false
+        override fun isDone(): Boolean = true
         override fun runWhilePaused(): Boolean = true
-        override fun advance(amount: Float) = restoreSuppressedSprites()
+        override fun advance(amount: Float) = Unit
     }
 
     fun preloadTextures() {

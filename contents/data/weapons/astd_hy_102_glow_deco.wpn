@@ -9,9 +9,9 @@
   "renderHints": [
     "RENDER_ADDITIVE"
   ],
-  "turretSprite": "",
+  "turretSprite": "graphics/ships/astd_hy_102_glow_refit.png",
   "turretUnderSprite": "graphics/ships/astd_hy_102_glow_refit.png",
-  "hardpointSprite": "",
+  "hardpointSprite": "graphics/ships/astd_hy_102_glow_refit.png",
   "hardpointUnderSprite": "graphics/ships/astd_hy_102_glow_refit.png",
   "turretOffsets": [0, 0],
   "turretAngleOffsets": [0],

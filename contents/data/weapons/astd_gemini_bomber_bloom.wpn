@@ -9,9 +9,9 @@
     "renderHints": [
         "RENDER_ADDITIVE"
     ],
-    "turretSprite": "",
+    "turretSprite": "graphics/ships/astd_gemini_bomber_bloom.png",
     "turretUnderSprite": "graphics/ships/astd_gemini_bomber_bloom.png",
-    "hardpointSprite": "",
+    "hardpointSprite": "graphics/ships/astd_gemini_bomber_bloom.png",
     "hardpointUnderSprite": "graphics/ships/astd_gemini_bomber_bloom.png",
     "turretOffsets": [
         0,
