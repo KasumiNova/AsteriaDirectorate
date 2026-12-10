@@ -296,6 +296,7 @@ tasks.named("check") {
 }
 
 tasks.named<Zip>("zipModProduction") {
+    isPreserveFileTimestamps = true
     includeEmptyDirs = false
     eachFile { path = "Asteria Directorate/$path" }
     if (astdRelease) dependsOn(verifyProductionDependencies)
