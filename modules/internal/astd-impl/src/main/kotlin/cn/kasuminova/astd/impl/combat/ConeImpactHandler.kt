@@ -30,14 +30,14 @@ object ConeImpactHandler {
     fun resolve(
         engine: CombatEngineAPI,
         spec: ConeImpactSpec,
-        coarseQuery: (Vector2f, Float) -> List<CombatEntityAPI> = LAZYLIB_COARSE_QUERY,
+        coarseQuery: ((Vector2f, Float) -> List<CombatEntityAPI>)? = null,
     ): List<CombatEntityAPI> = resolve(engine, spec, playImpactSound = true, coarseQuery = coarseQuery)
 
     fun resolve(
         engine: CombatEngineAPI,
         spec: ConeImpactSpec,
         playImpactSound: Boolean,
-        coarseQuery: (Vector2f, Float) -> List<CombatEntityAPI> = LAZYLIB_COARSE_QUERY,
+        coarseQuery: ((Vector2f, Float) -> List<CombatEntityAPI>)? = null,
     ): List<CombatEntityAPI> {
         val dirLen = sqrt(spec.direction.x * spec.direction.x + spec.direction.y * spec.direction.y)
         if (dirLen.isNaN() || dirLen < 1e-6f) {
@@ -77,7 +77,14 @@ object ConeImpactHandler {
             log.warn("锥状冲击 damage 与 empDamage 同为 0，本次无结算量（仍返回命中清单供 VFX 使用）")
         }
 
-        val candidates = coarseQuery(spec.origin, range)
+        val candidates = coarseQuery?.invoke(spec.origin, range)
+            ?: CombatGridQuery.shipsAndMissilesInRange(
+                engine = engine,
+                center = spec.origin,
+                range = range,
+                includeShips = spec.hitShips || spec.hitFighters,
+                includeMissiles = spec.hitMissiles,
+            )
 
         val hits = ArrayList<CombatEntityAPI>()
         for (target in candidates) {

@@ -1,6 +1,7 @@
 package cn.kasuminova.astd.combat.hullmods.crystal
 
 import cn.kasuminova.astd.combat.effect.crystal.CrystalStatusAccess
+import cn.kasuminova.astd.impl.combat.CombatGridQuery
 import cn.kasuminova.astd.impl.render.CrystalPalette
 import cn.kasuminova.astd.impl.render.CrystalVfxPrimitives
 import cn.kasuminova.astd.renderer.boxutil.BoxUtilCombatVfx
@@ -25,7 +26,6 @@ import com.fs.starfarer.api.combat.ShipAPI
 import com.fs.starfarer.api.combat.listeners.AdvanceableListener
 import com.fs.starfarer.api.ui.TooltipMakerAPI
 import org.lazywizard.lazylib.MathUtils
-import org.lazywizard.lazylib.combat.CombatUtils
 import org.lwjgl.util.vector.Vector2f
 import java.awt.Color
 import java.util.Locale
@@ -240,21 +240,22 @@ class CrystalShardFieldHullMod : BaseHullMod() {
             val assignedEntities = shards.mapNotNullTo(HashSet()) { it.target }
             var shardIndex = 0
 
+            val queryRange = ship.collisionRadius + INTERCEPT_RANGE
             // 优先拦截迫近导弹
-            val missiles = CombatUtils.getMissilesWithinRange(ship.location, ship.collisionRadius + INTERCEPT_RANGE)
-            for (missile in missiles) {
+            CombatGridQuery.forEachMissileInRange(engine, ship.location, queryRange, includeCollisionRadius = false) { missile ->
                 if (shardIndex >= idleShards.size) return
-                if (missile.owner == ship.owner || missile.isFading || missile.isExpired) continue
-                if (missile in assignedEntities) continue
+                if (missile.owner == ship.owner || missile.isFading || missile.isExpired) return@forEachMissileInRange
+                if (missile in assignedEntities) return@forEachMissileInRange
                 idleShards[shardIndex++].target = missile
                 assignedEntities += missile
             }
 
+            if (shardIndex >= idleShards.size) return
+
             // 其次拦截近距敌方战机与贴身近战敌舰
-            val ships = CombatUtils.getShipsWithinRange(ship.location, ship.collisionRadius + INTERCEPT_RANGE)
-            for (enemy in ships) {
+            CombatGridQuery.forEachShipInRange(engine, ship.location, queryRange, includeCollisionRadius = true) { enemy ->
                 if (shardIndex >= idleShards.size) return
-                if (enemy.owner == ship.owner || !enemy.isAlive || enemy.isHulk || enemy.isPhased) continue
+                if (enemy.owner == ship.owner || !enemy.isAlive || enemy.isHulk || enemy.isPhased) return@forEachShipInRange
                 val dist = MathUtils.getDistance(ship, enemy)
                 if (enemy.isFighter && dist <= INTERCEPT_RANGE && enemy !in assignedEntities) {
                     idleShards[shardIndex++].target = enemy
