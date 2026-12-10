@@ -3,17 +3,17 @@ package cn.kasuminova.astd.combat.effect.lens
 import cn.kasuminova.astd.api.combat.AbsorbOutcome
 import cn.kasuminova.astd.api.combat.AbsorbedShot
 import cn.kasuminova.astd.api.combat.AnnihilationVortexAbsorb
+import cn.kasuminova.astd.impl.combat.CombatGridQuery
 import com.fs.starfarer.api.Global
 import com.fs.starfarer.api.combat.CombatEngineAPI
 import com.fs.starfarer.api.combat.CombatEntityAPI
 import com.fs.starfarer.api.combat.DamagingProjectileAPI
 import org.lazywizard.lazylib.MathUtils
-import org.lazywizard.lazylib.combat.CombatUtils
 import org.lwjgl.util.vector.Vector2f
 
 class AnnihilationVortexAbsorbImpl(
-    private val coarseQuery: (CombatEngineAPI, Vector2f, Float) -> List<CombatEntityAPI> = { _, center, radius ->
-        CombatUtils.getEntitiesWithinRange(center, radius)
+    private val coarseQuery: (CombatEngineAPI, Vector2f, Float) -> List<CombatEntityAPI> = { engine, center, radius ->
+        CombatGridQuery.entitiesInRange(engine, center, radius)
     },
 ) : AnnihilationVortexAbsorb {
 

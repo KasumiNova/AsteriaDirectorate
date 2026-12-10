@@ -5,6 +5,7 @@ import cn.kasuminova.astd.api.combat.ConeImpactSpec
 import cn.kasuminova.astd.api.combat.ConeTargetFilter
 import cn.kasuminova.astd.combat.effect.arc.positronshockwave.PositronShockwaveFuseScript.Companion.detonate
 import cn.kasuminova.astd.combat.effect.base.SicWeaponUpgradeFlags
+import cn.kasuminova.astd.impl.combat.CombatGridQuery
 import cn.kasuminova.astd.impl.combat.ConeImpactHandler
 import cn.kasuminova.astd.impl.combat.DcrDamageAttribution
 import cn.kasuminova.astd.impl.render.ConeImpactVfx
@@ -18,7 +19,6 @@ import com.fs.starfarer.api.combat.MissileAPI
 import com.fs.starfarer.api.combat.ShipAPI
 import com.fs.starfarer.api.input.InputEventAPI
 import com.fs.starfarer.api.util.Misc
-import org.lazywizard.lazylib.combat.CombatUtils
 import org.lwjgl.util.vector.Vector2f
 import java.awt.Color
 import kotlin.math.atan2
@@ -68,9 +68,12 @@ class PositronShockwaveFuseScript(
         }
 
         val fuseRange = spec.range * PositronShockwaveDifficulty.FUSE_RANGE_RATIO
-        var detonate = CombatUtils.getEntitiesWithinRange(loc, fuseRange).any { e ->
+        var detonate = CombatGridQuery.anyMissileInRange(engine, loc, fuseRange, includeCollisionRadius = true) { e ->
             e !== projectile &&
                     PositronShockwaveDifficulty.isFuseTarget(e, fuseOwner) &&
+                    ConeImpactHandler.isInsideCone(loc, dir.x, dir.y, spec.halfAngleDeg, fuseRange, e.location, e.collisionRadius)
+        } || CombatGridQuery.anyShipInRange(engine, loc, fuseRange, includeCollisionRadius = true) { e ->
+            PositronShockwaveDifficulty.isFuseTarget(e, fuseOwner) &&
                     ConeImpactHandler.isInsideCone(loc, dir.x, dir.y, spec.halfAngleDeg, fuseRange, e.location, e.collisionRadius)
         }
 

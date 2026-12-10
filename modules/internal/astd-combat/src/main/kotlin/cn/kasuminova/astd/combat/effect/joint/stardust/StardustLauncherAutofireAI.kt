@@ -4,9 +4,11 @@ import com.fs.starfarer.api.Global
 import com.fs.starfarer.api.PluginPick
 import com.fs.starfarer.api.campaign.CampaignPlugin.PickPriority
 import com.fs.starfarer.api.combat.AutofireAIPlugin
+import com.fs.starfarer.api.combat.CombatEngineAPI
 import com.fs.starfarer.api.combat.MissileAPI
 import com.fs.starfarer.api.combat.ShipAPI
 import com.fs.starfarer.api.combat.WeaponAPI
+import com.fs.starfarer.api.impl.combat.MoteControlScript
 import org.lazywizard.lazylib.MathUtils
 import org.lwjgl.util.vector.Vector2f
 
@@ -21,20 +23,25 @@ class StardustLauncherAutofireAI(
     override fun advance(amount: Float) {
         val engine = Global.getCombatEngine() ?: return
         if (engine.isPaused) return
+        val ship = weapon.ship ?: run {
+            shouldFire = false
+            return
+        }
         shouldFire = shouldFire(
             ammo = weapon.ammo,
             maxAmmo = weapon.maxAmmo,
-            aliveMotes = countAliveMotes(engine.missiles),
+            aliveMotes = countAliveMotes(engine, ship),
         )
     }
 
-    private fun countAliveMotes(missiles: List<MissileAPI>): Int {
+    private fun countAliveMotes(engine: CombatEngineAPI, ship: ShipAPI): Int {
+        val sharedMotes = MoteControlScript.getSharedData(ship).motes
+        sharedMotes.removeIf { !engine.isMissileAlive(it) || it.isExpired }
         var count = 0
-        for (missile in missiles) {
+        for (missile in sharedMotes) {
             if (missile.weapon !== weapon) continue
             val specId = missile.projectileSpecId ?: continue
             if (!StardustMoteIds.isStardustProj(specId)) continue
-            if (missile.isExpired) continue
             count++
         }
         return count
