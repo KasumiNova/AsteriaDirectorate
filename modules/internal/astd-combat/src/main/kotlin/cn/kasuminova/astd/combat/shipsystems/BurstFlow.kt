@@ -71,8 +71,6 @@ internal enum class BurstFlow {
             stats.ballisticAmmoRegenMult.modifyMult(id, values.ammoRegenMult)
             stats.energyAmmoRegenMult.modifyMult(id, values.ammoRegenMult)
             if (mode == ORIGINAL) {
-                stats.maxTurnRate.modifyMult(id, 0f)
-                stats.turnAcceleration.modifyMult(id, 0f)
                 stats.missileAmmoRegenMult.modifyMult(id, values.ammoRegenMult)
             }
             val impulse = direction()
@@ -123,8 +121,6 @@ internal enum class BurstFlow {
             stats.ballisticAmmoRegenMult.unmodifyMult(id)
             stats.energyAmmoRegenMult.unmodifyMult(id)
             if (mode == ORIGINAL) {
-                stats.maxTurnRate.unmodifyMult(id)
-                stats.turnAcceleration.unmodifyMult(id)
                 stats.missileAmmoRegenMult.unmodifyMult(id)
             }
             weapons?.restore()
